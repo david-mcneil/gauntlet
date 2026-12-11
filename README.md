@@ -9,6 +9,11 @@ commit.
 Agents are defined in a separate repository, read at a pinned ref. Every run
 records which definitions commit, agent version and model produced it.
 
+A two-minute video, [docs/video/out/gauntlet.mp4](docs/video/out/gauntlet.mp4),
+explains the ideas behind gauntlet: a loop of reviewer agents in place of a
+person reviewing every round, one set of team rules in place of each
+developer's private prompts, and where gauntlet fits in the process.
+
 ![Pipeline: a queued item goes to the worker, then through the reviewers in order, then to main. A rejection sends the blocking findings back to the worker.](docs/pipeline.svg)
 
 ## Why

@@ -21,6 +21,7 @@
       id          INTEGER PRIMARY KEY,
       title       TEXT NOT NULL,
       spec        TEXT NOT NULL,
+      kind        TEXT NOT NULL DEFAULT 'build',
       status      TEXT NOT NULL,
       branch      TEXT,
       base_sha    TEXT,
@@ -79,13 +80,17 @@
 
 (def ^:private opts {:builder-fn rs/as-unqualified-kebab-maps})
 
+(defn- columns [ds table]
+  (set (map :name (jdbc/execute! ds [(str "PRAGMA table_info(" table ")")]
+                                 {:builder-fn rs/as-unqualified-maps}))))
+
 (defn- migrate!
   "Adds columns introduced after a database was created."
   [ds]
-  (let [columns (set (map :name (jdbc/execute! ds ["PRAGMA table_info(runs)"]
-                                               {:builder-fn rs/as-unqualified-maps})))]
-    (when-not (columns "summary")
-      (jdbc/execute! ds ["ALTER TABLE runs ADD COLUMN summary TEXT"]))))
+  (when-not ((columns ds "runs") "summary")
+    (jdbc/execute! ds ["ALTER TABLE runs ADD COLUMN summary TEXT"]))
+  (when-not ((columns ds "work_items") "kind")
+    (jdbc/execute! ds ["ALTER TABLE work_items ADD COLUMN kind TEXT NOT NULL DEFAULT 'build'"])))
 
 (defn open
   "Returns a datasource for the SQLite file at path, creating the schema."
@@ -107,10 +112,15 @@
 
 ;; Work items
 
-(defn add-item! [ds {:keys [title spec]}]
+(defn add-item!
+  "Queues a work item. kind is \"build\" (the default: the worker implements
+  the spec) or \"review\" (the reviewers check an existing branch, given as
+  :branch, and nothing is merged)."
+  [ds {:keys [title spec kind branch]}]
   (let [now (timestamp)
-        id  (insert! ds :work_items {:title title :spec spec :status "queued"
-                                     :created_at now :updated_at now})]
+        id  (insert! ds :work_items (cond-> {:title title :spec spec :kind (or kind "build")
+                                             :status "queued" :created_at now :updated_at now}
+                                      branch (assoc :branch branch)))]
     (insert! ds :events {:work_item_id id :to_status "queued" :at now})
     id))
 

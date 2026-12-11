@@ -19,6 +19,12 @@
                                      "--quiet" (str rev "^{commit}")])]
     (when (zero? exit) (str/trim out))))
 
+(defn merge-base
+  "The best common ancestor of two commits in repo, or nil if there is none."
+  [repo a b]
+  (let [{:keys [exit out]} (proc/sh ["git" "-C" (str repo) "merge-base" a b])]
+    (when (zero? exit) (str/trim out))))
+
 (defn ancestor? [repo ancestor descendant]
   (zero? (:exit (proc/sh ["git" "-C" (str repo) "merge-base" "--is-ancestor"
                           ancestor descendant]))))

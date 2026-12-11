@@ -171,16 +171,24 @@ let T;
 function times() {
   const W = window.CLIP;
   return {
-    change: cue('The agent makes'), read: cue('You read it'), waits: cue('Each round waits'), attn: cue('attention'),
-    out: cue('Gauntlet takes'), worker: cue('A worker agent'), spec: cue('from a spec'), reviewers: cue('Reviewer agents'),
-    single: cue('a single concern'), comments: cue('comments or'), tests: cue('or tests'), rules: cue('numbered rules'),
-    blocking: cue('A blocking finding'), back: cue('goes back'), tries2: cue('tries again', 2), testrun: cue('In one test run'),
-    watching: cue('no one watching'), approval: cue('approval is recorded'), pspec: cue('The person writes'), looks: cue('looks at any'),
-    teams: cue('On most teams'), dev: cue('each developer'), keeps: cue('Each keeps'), nobody: cue('nobody else'), noshared: cue('no shared record'),
+    change: cue('The agent makes'), attn: cue('attention'),
+    out: cue('Gauntlet takes'), dev: cue('A developer writes'), hand: cue('by hand'), sends: cue('sends the branch'),
+    desc: cue('short description'), reviewers: cue('Reviewer agents'), comments: cue('comments or'), tests: cue('or tests'),
+    rules: cue('written rules'), blocking: cue('A blocking finding'), worker: cue('a worker agent'), fix: cue('makes the fix'),
+    again: cue('reviewers check again'), testrun: cue('In one test run'), watching: cue('no one watching'),
+    approval: cue('approval is recorded'), devbranch: cue("The developer's branch"), result: cue('The result is'),
+    teams: cue('On most teams'), dev2: cue('each developer'), keeps: cue('Each keeps'), nobody: cue('nobody else'), noshared: cue('no shared record'),
     inG: cue('In Gauntlet'), live: cue('live in one'), edits: cue('team edits'), agreeing: cue('Agreeing'), rejects: cue('When a reviewer rejects'),
     fixes: cue('fixes the rule'), later: cue('every later change'),
-    step: cue('is one step'), takes: cue('It takes a spec'), merged: cue('merged change'), deciding: cue('Deciding what'), stay: cue('stay with'),
-    factory: cue('A software factory'), automate: cue('automate all'), runs: cue('runs on one'), single2: cue('single reviewer'),
+    skills: cue('Teams also share'), skilldef: cue('A skill is'), decides: cue('The agent decides'), leave: cue('leave one out'),
+    revG: cue('A reviewer in Gauntlet'), every: cue('Every change passes'), around: cue('go around it'),
+    rec: cue('Gauntlet records'), ruleb: cue('the rule behind'), readrec: cue('An agent can read'), spends: cue('spends its rounds'),
+    same: cue('again and again'), suggest: cue('suggest a change'), teamrev: cue('for the team to review'),
+    step: cue('is one step'), takes: cue('is one step') + 1.4, deciding: cue('Deciding what'), tools: cue('tools the team'),
+    factory: cue('A software factory'), automate: cue('automate all'), small: cue('small program'), repo: cue('one git repository'),
+    using: cue('using git'), noserv: cue('no service'), single2: cue('single reviewer'),
+    people: cue('By the time'), passed: cue('passed the gauntlet'), only: cue('only a person'), decide: cue('The people on the team'),
+    qualities: cue('qualities the code'), agentsCheck: cue('the agents check'),
     close: cue('lets agents revise'), voEnd: W.voEnd, end: W.total,
   };
 }
@@ -235,15 +243,28 @@ function youAreTheLoop(t) {
   return { svg: g(sa, s), html: h };
 }
 
-// ---------------------------------------------------------------- 3. the loop
+// ---------------------------------------------------------------- 3. the loop: a developer's branch goes through the gauntlet
 const GN = ['comments', 'language', 'architecture', 'factoring', 'tests'];
-const GR = [['C1', 'C3'], ['L1', 'L2'], ['A1', 'A4'], ['F1', 'F2'], ['T1', 'T2']];
-const L = { spec: [96, 420, 120, 150], worker: [290, 400, 230, 190], gx: 640, gstep: 168, gw: 140, gy: 395, gh: 200, lane: 548, main: [1528, 1850] };
+// the rule each reviewer checks, in plain words (from the starting agent definitions)
+const GRULE = [['public functions', 'have docstrings'], ['follows the', 'house style'], ['new dependencies', 'need a reason'],
+  ['no duplicated', 'logic'], ['public functions', 'have tests']];
+const L = { gx: 660, gstep: 162, gw: 130, gy: 395, gh: 200, lane: 548, frame: [440, 190, 1060, 620], pr: [1540, 1860] };
 const gcx = (k) => L.gx + k * L.gstep + L.gw / 2;
-// the rounds: each is [start, gate it fails at (or 5 for none), seconds to travel]
+const DEVP = { x: 110, y: 300, main: 730, fork: 170, tips: [270, 350] };
+function gateBox(k, a, mark, mp = 1, hl = 0) {
+  const x = L.gx + k * L.gstep;
+  let s = g(a, `<rect x="${x}" y="${L.gy}" width="${L.gw}" height="${L.gh}" rx="14" fill="#fff" stroke="${hl > .1 ? C.blue : C.grey}" stroke-width="${3 + hl * 2}"/>` +
+    `<rect x="${x}" y="${L.gy}" width="13" height="${L.gh}" rx="6" fill="${C.grey}"/><rect x="${x + L.gw - 13}" y="${L.gy}" width="13" height="${L.gh}" rx="6" fill="${C.grey}"/>` +
+    txt(x + L.gw / 2, L.gy - 18, GN[k], { size: 22, weight: 700, fill: hl > .1 ? C.blue : C.ink }));
+  if (mark === 'ok') s += check(x + L.gw / 2, L.gy + 66, mp * a);
+  if (mark === 'fail') s += cross(x + L.gw / 2, L.gy + 66, mp * a);
+  return s;
+}
+const ruleText = (k, a) => g(a, GRULE[k].map((line, j) => txt(gcx(k), L.gy + L.gh + 34 + j * 23, line, { size: 18, weight: 500, fill: C.muted })).join(''));
+// the rounds: each is [start, gate it fails at (5 for none), seconds to travel]
 function rounds() {
-  const r = [[T.reviewers + .5, 4, T.tests + 1.3 - (T.reviewers + .5)]];
-  const s0 = T.tries2 + .3, fails = [4, 4, 3, 4, 4], d = (T.watching - .6 - s0) / 6;
+  const r0 = T.reviewers + .4, r = [[r0, 4, T.blocking - .1 - r0]];
+  const s0 = T.again + .2, fails = [4, 4, 2, 4, 4], d = (T.watching - .5 - s0) / 6;
   fails.forEach((f, i) => r.push([s0 + i * d, f, d * .62]));
   r.push([s0 + 5 * d, 5, d * 1.05]);
   return r;
@@ -252,91 +273,95 @@ function theLoop(t) {
   const a0 = T.out - .5, a1 = T.teams - .7, sa = win(t, a0, a1, .5);
   if (sa < .01) return { svg: '', html: '' };
   let s = '';
-  const [sx, sy, sw, sh] = L.spec, [wx, wy, ww, wh] = L.worker;
-  // spec and worker
-  s += doc(sx, sy, sw, sh, ramp(t, T.worker - .2, .5), { color: C.amberDark, fill: C.amberFill, title: 'spec', lines: 5 });
-  s += agentBox(wx, wy, ww, wh, 'worker', ramp(t, T.worker, .5));
-  s += `<path d="M${sx + sw + 8},${L.lane - 50} H${wx - 8}" stroke="${C.amberDark}" stroke-width="4" marker-end="url(#ah)" opacity="${op(ramp(t, T.spec, .4))}"/>`;
-  // reviewers
-  const R = rounds();
-  const cur = R.reduce((acc, r, i) => (t >= r[0] ? i : acc), -1);
-  const last = R.length - 1;
+  const PRC = C.purple, lane = L.lane, [dx, dy] = [DEVP.x, DEVP.y];
+  // the developer, working the way they do now, by hand or with their own agents
+  s += person(dx, dy, ramp(t, T.dev, .5), PRC, 1.3) + txt(dx, dy + 70, 'developer', { size: 24, fill: PRC, a: ramp(t, T.dev, .5) });
+  [0, 1].forEach((k) => { s += agentBox(190, 220 + k * 92, 92, 72, '', ramp(t, T.hand + .6 + k * .2, .4), { color: PRC, fill: C.purpleFill }); });
+  s += txt(236, 418, 'their own agents', { size: 19, fill: PRC, a: ramp(t, T.hand + .8, .4) });
+  // their branch, off main
+  const ba = ramp(t, T.dev + .5, .5);
+  s += g(ba, `<line x1="40" y1="${DEVP.main}" x2="420" y2="${DEVP.main}" stroke="${C.green}" stroke-width="6" stroke-linecap="round"/>` +
+    [80, DEVP.fork].map((x) => `<circle cx="${x}" cy="${DEVP.main}" r="11" fill="${C.green}"/>`).join('') +
+    txt(400, DEVP.main + 42, 'main', { size: 24, weight: 700, fill: C.green, anchor: 'end' }) +
+    `<path d="M${DEVP.fork},${DEVP.main} C${DEVP.fork},${lane + 70} ${DEVP.fork + 20},${lane} ${DEVP.tips[0]},${lane}" fill="none" stroke="${PRC}" stroke-width="5"/>` +
+    `<line x1="${DEVP.tips[0]}" y1="${lane}" x2="${DEVP.tips[1]}" y2="${lane}" stroke="${PRC}" stroke-width="5"/>`);
+  s += commitDot(DEVP.tips[0], lane, ramp(t, T.dev + .9, .3), PRC, '', 13) + commitDot(DEVP.tips[1], lane, ramp(t, T.dev + 1.2, .3), PRC, '', 13);
+  s += txt(DEVP.tips[0] + 30, lane - 30, 'their branch', { size: 21, fill: PRC, a: ramp(t, T.dev + 1.2, .4) });
+  s += txt(DEVP.tips[0] + 30, lane + 46, 'unchanged', { size: 19, fill: PRC, a: ramp(t, T.devbranch, .4) });
+  s += doc(255, 610, 92, 74, ramp(t, T.desc, .4), { color: C.amberDark, fill: C.amberFill, lines: 2 }) +
+    txt(301, 712, 'what it should do', { size: 18, fill: C.amberDark, a: ramp(t, T.desc, .4) });
+  // the gauntlet: the worker and the reviewers
+  const [fx, fy, fw, fh] = L.frame, fa = ramp(t, T.sends, .5);
+  s += g(fa, `<rect x="${fx}" y="${fy}" width="${fw}" height="${fh}" rx="24" fill="none" stroke="${C.blueLine}" stroke-width="3" stroke-dasharray="12 9"/>` +
+    txt(fx + 26, fy + 42, 'Gauntlet', { size: 30, weight: 800, fill: C.blue, anchor: 'start' }));
+  s += `<line x1="${DEVP.tips[1] + 14}" y1="${lane}" x2="${L.pr[0]}" y2="${lane}" stroke="${C.line}" stroke-width="3" opacity="${op(fa)}"/>`;
+  s += agentBox(470, 260, 150, 110, 'worker', ramp(t, T.worker - .2, .4), { size: 22 });
+  const R = rounds(), cur = R.reduce((acc, r, i) => (t >= r[0] ? i : acc), -1), last = R.length - 1;
   for (let k = 0; k < 5; k++) {
-    const x = L.gx + k * L.gstep, ap = ramp(t, T.reviewers + k * .12, .4);
+    const ap = ramp(t, T.reviewers + k * .12, .4);
     const hl = Math.max(k === 0 ? win(t, T.comments, T.comments + 1.4, .2) : 0, k === 4 ? win(t, T.tests, T.tests + 1.4, .2) : 0);
-    s += g(ap, `<rect x="${x}" y="${L.gy}" width="${L.gw}" height="${L.gh}" rx="14" fill="#fff" stroke="${hl > .1 ? C.blue : C.grey}" stroke-width="${3 + hl * 2}"/>` +
-      `<rect x="${x}" y="${L.gy}" width="14" height="${L.gh}" rx="6" fill="${C.grey}"/><rect x="${x + L.gw - 14}" y="${L.gy}" width="14" height="${L.gh}" rx="6" fill="${C.grey}"/>` +
-      txt(x + L.gw / 2, L.gy - 18, GN[k], { size: 22, weight: 700, fill: hl > .1 ? C.blue : C.ink }));
-    s += GR[k].map((id, j) => chipBox(x + L.gw / 2 + (j ? 33 : -33), L.gy + L.gh + 34, id, ramp(t, T.rules + k * .1, .3), 'grey', 58)).join('');
-    // the mark for the current round
+    let mark = null, mp = 0;
     if (cur >= 0) {
-      const [r0, f, d] = R[cur], arriveK = r0 + d * (k + .6) / (Math.min(f, 4) + 1.0);
-      if (k < f) s += check(x + L.gw / 2, L.gy + 66, ramp(t, arriveK, .15) * ap);
-      else if (k === f) s += cross(x + L.gw / 2, L.gy + 66, (cur === 0 ? ramp(t, T.blocking - .1, .2) : ramp(t, r0 + d * .98, .1)) * ap);
+      const [r0, f, d] = R[cur], arrive = r0 + d * (k + .6) / (Math.min(f, 4) + 1.0);
+      if (k < f) { mark = 'ok'; mp = ramp(t, arrive, .15); }
+      else if (k === f) { mark = 'fail'; mp = cur === 0 ? ramp(t, T.blocking - .1, .2) : ramp(t, r0 + d * .98, .1); }
     }
+    s += gateBox(k, ap, mark, mp, hl) + ruleText(k, ramp(t, T.rules + k * .1, .3));
   }
-  s += `<line x1="${wx + ww}" y1="${L.lane}" x2="${L.main[0]}" y2="${L.lane}" stroke="${C.line}" stroke-width="3" opacity="${op(ramp(t, T.reviewers, .4))}"/>`;
-  // main: a line of earlier commits
-  const ma = ramp(t, T.reviewers + .6, .5);
-  s += g(ma, `<line x1="${L.main[0]}" y1="${L.lane}" x2="${L.main[1]}" y2="${L.lane}" stroke="${C.green}" stroke-width="6" stroke-linecap="round"/>` +
-    [0, 1, 2].map((i) => `<circle cx="${L.main[0] + 30 + i * 60}" cy="${L.lane}" r="12" fill="${C.green}"/>`).join('') +
-    txt(L.main[0] + 90, L.lane + 60, 'main', { size: 26, weight: 700, fill: C.green }));
-  // the commit under review travels the lane; a rejection sends a slip back over the top
-  const SHAS = ['bc0df27', '4e1a9c0', '91f3d2b', 'c07ae5f', '5b2d8e4', 'e8c41f6', '7f3a2c1'];
+  // the change under review travels the lane: first the developer's commit, then the worker's fixes
+  const FIXX = 560;
   if (cur >= 0) {
     const [r0, f, d] = R[cur];
-    const endX = f === 5 ? L.main[0] + 210 : gcx(f);
-    const u = clamp((t - r0) / d);
-    const x = lerp(wx + ww - 20, endX, ease(u));
+    const startX = cur === 0 ? DEVP.tips[1] : FIXX, endX = f === 5 ? L.pr[0] - 12 : gcx(f);
+    const u = clamp((t - r0) / d), x = lerp(startX, endX, ease(u));
     const bad = f < 5 && t > r0 + d * .98 && (cur > 0 || t > T.blocking - .1);
-    const gone = cur < last ? 1 - ramp(t, (cur === 0 ? T.back + 1.2 : r0 + d * 1.35), .2) : 1;
-    s += commitDot(x, L.lane, ramp(t, r0 - .2, .2) * gone, bad ? C.red : f === 5 && u >= 1 ? C.green : C.blue, cur === last && u >= 1 ? SHAS[cur] : '');
+    const gone = cur < last ? 1 - ramp(t, cur === 0 ? T.fix + .4 : r0 + d * 1.35, .2) : 1;
+    s += commitDot(x, lane, ramp(t, r0 - .2, .2) * gone, bad ? C.red : f === 5 && u >= 1 ? C.green : cur === 0 ? PRC : C.blue);
     if (f < 5) {
-      const tS = cur === 0 ? T.back - .3 : r0 + d * 1.02, dS = cur === 0 ? 1.6 : .45;
+      const tS = cur === 0 ? T.worker - .5 : r0 + d * 1.02, dS = cur === 0 ? 1.5 : .45;
       const p = clamp((t - tS) / dS);
       if (p > 0 && p < 1) {
-        const [qx, qy] = arc([gcx(f), L.gy - 40], [wx + ww / 2, wy - 30], -150, ease(p));
-        s += slip(qx, qy, cur === 0 ? 'blocking · T2' : `blocking · ${GR[f][1]}`, 1, cur === 0 ? 1 : .8);
+        const [qx, qy] = arc([gcx(f), L.gy - 40], [545, 250], -110, ease(p));
+        s += slip(qx, qy, cur === 0 ? 'no test for build-frame' : 'blocking', 1, cur === 0 ? .9 : .8);
       }
     }
   }
-  // the round counter and the clock for the fast rounds
-  if (cur >= 0) s += txt(wx + ww / 2, wy - 18, `round ${cur + 1}`, { size: 26, fill: C.muted, a: ramp(t, R[0][0], .3) * (1 - ramp(t, T.pspec - .2, .4)) });
+  // the worker's commits go on a new branch, after the developer's
+  const wb = ramp(t, T.fix, .4);
+  s += g(wb, `<line x1="${DEVP.tips[1] + 14}" y1="${lane}" x2="${FIXX}" y2="${lane}" stroke="${C.blue}" stroke-width="5"/>`) + commitDot(FIXX, lane, wb, C.blue, '', 13);
+  s += txt(FIXX, lane + 46, 'gauntlet/9', { size: 19, weight: 700, fill: C.blue, mono: true, a: ramp(t, T.result, .4) });
+  if (cur >= 0) s += txt(545, 404, `round ${cur + 1}`, { size: 22, fill: C.muted, a: ramp(t, T.worker, .3) * (1 - ramp(t, T.approval, .4)) });
+  // the clock for the fast rounds
   const ca = win(t, T.testrun - .1, T.approval - .2, .3);
-  const mins = Math.round(51 * clamp((t - T.tries2) / (T.watching + .3 - T.tries2)));
-  s += clockIcon(1680, 230, 46, mins / 60, ca) + txt(1680, 318, `${mins} min`, { size: 30, weight: 700, a: ca });
-  // the record of approvals for the merged commit
-  const ra = win(t, T.approval - .1, T.pspec - .3, .4);
+  const mins = Math.round(51 * clamp((t - T.again) / (T.watching + .3 - T.again)));
+  s += clockIcon(1700, 250, 46, mins / 60, ca) + txt(1700, 338, `${mins} min`, { size: 30, weight: 700, a: ca });
+  // the record of approvals for the approved commit
+  const ra = win(t, T.approval - .1, a1, .4);
   if (ra > .01) {
-    let r = `<rect x="1490" y="140" width="400" height="262" rx="16" fill="#fff" stroke="${C.green}" stroke-width="3"/>` +
-      txt(1512, 178, 'commit 7f3a2c1', { size: 22, weight: 700, anchor: 'start', fill: C.green, mono: true }) +
-      `<line x1="${L.main[0] + 210}" y1="${L.lane - 18}" x2="${L.main[0] + 210}" y2="404" stroke="${C.green}" stroke-width="3" stroke-dasharray="6 6"/>`;
+    let r = `<rect x="1510" y="130" width="390" height="262" rx="16" fill="#fff" stroke="${C.green}" stroke-width="3"/>` +
+      txt(1532, 168, 'commit 7f3a2c1', { size: 22, weight: 700, anchor: 'start', fill: C.green, mono: true }) +
+      `<line x1="1700" y1="394" x2="1700" y2="${lane - 80}" stroke="${C.green}" stroke-width="3" stroke-dasharray="6 6"/>`;
     GN.forEach((n, k) => {
-      const y = 216 + k * 38, p = ramp(t, T.approval + .2 + k * .18, .25);
-      r += check(1522, y - 6, p, 12) + txt(1544, y, n, { size: 19, anchor: 'start', a: p }) +
-        txt(1690, y, `rules ${['3e9a', '71bc', 'a04f', '2d18', '96e2'][k]}`, { size: 16, anchor: 'start', fill: C.muted, mono: true, a: p }) +
-        txt(1872, y, k < 2 ? 'haiku' : 'sonnet', { size: 16, anchor: 'end', fill: C.muted, mono: true, a: p });
+      const y = 206 + k * 38, p = ramp(t, T.approval + .2 + k * .18, .25);
+      r += check(1542, y - 6, p, 12) + txt(1564, y, n, { size: 19, anchor: 'start', a: p }) +
+        txt(1716, y, `rules v${[3, 2, 4, 2, 5][k]}`, { size: 16, anchor: 'start', fill: C.muted, mono: true, a: p }) +
+        txt(1884, y, k < 2 ? 'haiku' : 'sonnet', { size: 16, anchor: 'end', fill: C.muted, mono: true, a: p });
     });
     s += g(ra, r);
   }
-  // the person: leaves the loop, then works at its two ends
-  const pOut = ramp(t, T.out, .9);
-  const px = lerp(P2.you[0], 960, pOut), py = lerp(P2.you[1], 820, pOut), psc = lerp(1.7, 1.1, pOut);
-  const toEnds = ramp(t, T.pspec - .1, .7);
-  s += person(lerp(px, sx + sw / 2, toEnds), lerp(py, 790, toEnds), lerp(lerp(1, .5, pOut), 1, toEnds) * (t < T.out ? 0 : 1), toEnds > .5 ? C.amberDark : C.grey, psc);
-  s += txt(sx + sw / 2 + 4, 876, 'writes the spec', { size: 22, fill: C.amberDark, a: ramp(t, T.pspec + .5, .4) });
-  const tray = ramp(t, T.looks - .1, .5);
-  s += g(tray, `<rect x="1560" y="720" width="250" height="120" rx="14" fill="${C.amberFill}" stroke="${C.amberDark}" stroke-width="3"/>` +
-    txt(1685, 770, 'round limit', { size: 22, weight: 700, fill: C.amberDark }) + txt(1685, 805, 'reached', { size: 22, weight: 700, fill: C.amberDark }));
-  s += person(1490, 790, tray, C.amberDark, 1.1);
-  s += `<path d="M1400,${L.lane + 70} Q1450,680 1560,760" fill="none" stroke="${C.amberDark}" stroke-width="3" stroke-dasharray="8 7" opacity="${op(tray)}"/>`;
+  // the pull request
+  const done = ramp(t, T.result + .3, .3), pa = ramp(t, T.sends, .5), pc = done > .5 ? C.green : C.grey;
+  s += g(pa, `<rect x="${L.pr[0]}" y="${lane - 70}" width="${L.pr[1] - L.pr[0]}" height="140" rx="16" fill="${done > .5 ? C.greenFill : '#fff'}" stroke="${pc}" stroke-width="3.5"/>` +
+    `<circle cx="1588" cy="${lane - 22}" r="9" fill="none" stroke="${pc}" stroke-width="4"/><circle cx="1588" cy="${lane + 28}" r="9" fill="none" stroke="${pc}" stroke-width="4"/>` +
+    `<line x1="1588" y1="${lane - 13}" x2="1588" y2="${lane + 19}" stroke="${pc}" stroke-width="4"/>` +
+    txt(1720, lane - 4, 'ready for the', { size: 22, weight: 600, fill: pc }) + txt(1720, lane + 26, 'pull request', { size: 26, weight: 700, fill: pc }));
   let h = header(t, T.out - .3, a1, 'solution', 'The reviewers give the feedback');
-  h += cap(t, T.spec, T.reviewers - .1, '<b>Spec:</b> a short description of what should be true when the work is done.');
-  h += cap(t, T.reviewers, T.blocking - .1, '<b>Reviewer:</b> an agent that checks one concern against numbered rules.');
-  h += cap(t, T.blocking, T.testrun - .1, 'A blocking finding sends the change back to the worker.');
+  h += cap(t, T.dev, T.reviewers - .1, 'A developer writes the change as they do now, by hand or with their own agents.');
+  h += cap(t, T.reviewers, T.blocking - .1, '<b>Reviewer:</b> an agent that checks one concern against the team’s written rules.');
+  h += cap(t, T.blocking, T.testrun - .1, '<b>Worker:</b> an agent that fixes what a reviewer rejected.');
   h += cap(t, T.testrun, T.approval - .1, 'One test run: seven rounds in 51 minutes, with no one watching.');
-  h += cap(t, T.approval, T.pspec - .1, 'Each approval is recorded against the commit it checked.');
-  h += cap(t, T.pspec, a1, 'The person writes the spec and handles items that reach the round limit.');
+  h += cap(t, T.approval, T.devbranch - .1, 'Each approval is recorded against the commit it checked.');
+  h += cap(t, T.devbranch, a1, 'The developer’s branch is unchanged. The approved commit is on a new branch.');
   return { svg: g(sa, s), html: h };
 }
 
@@ -345,11 +370,11 @@ const DEV = [{ y: 300, c: C.blue, f: C.blueFill }, { y: 540, c: C.purple, f: C.p
 const REPO = { x: 1450, y: 330, w: 380, h: 470, cols: 6, rows: 7 };
 const block = (i) => { const c = i % REPO.cols, r = REPO.rows - 1 - Math.floor(i / REPO.cols); return [REPO.x + 22 + c * 58, REPO.y + 66 + r * 56]; };
 const PATCH = [0, 2, 1, 1, 0, 2, 2, 0, 1, 0, 1, 2, 0, 2, 1, 2, 0, 1];
-const RULES = { x: 700, y: 160, w: 520, h: 230 };
-const RCH = [['C1', 'comments'], ['A4', 'architecture'], ['T2', 'tests'], ['H1', 'house style']];
+const RULES = { x: 610, y: 150, w: 700, h: 240 };
+const RCH = [['C1', 'Public functions have docstrings'], ['A4', 'New dependencies need a reason'], ['T2', 'Public functions have tests'], ['H1', 'Follow the house style']];
 const S5G = { wx: 470, gx: 660, step: 128, w: 104, y: 520, h: 130 };
 function teamInstructions(t) {
-  const a0 = T.teams - .6, a1 = T.step - .6, sa = win(t, a0, a1, .5);
+  const a0 = T.teams - .6, a1 = T.skills - .5, sa = win(t, a0, a1, .5);
   if (sa < .01) return { svg: '', html: '' };
   const solved = ramp(t, T.inG - .2, 1.2);
   let s = '';
@@ -357,7 +382,7 @@ function teamInstructions(t) {
   s += `<rect x="${REPO.x}" y="${REPO.y}" width="${REPO.w}" height="${REPO.h}" rx="18" fill="#fff" stroke="${C.grey}" stroke-width="3"/>` +
     txt(REPO.x + REPO.w / 2, REPO.y + 40, 'the codebase', { size: 24, weight: 700, fill: C.grey });
   PATCH.forEach((d, i) => {
-    const at = T.dev + .6 + i * ((T.noshared + 1.5 - T.dev) / PATCH.length), [x, y] = block(i), p = ramp(t, at, .3);
+    const at = T.dev2 + .6 + i * ((T.noshared + 1.5 - T.dev2) / PATCH.length), [x, y] = block(i), p = ramp(t, at, .3);
     s += g(p, `<rect x="${x}" y="${y}" width="46" height="44" rx="7" fill="${DEV[d].f}" stroke="${DEV[d].c}" stroke-width="3"/>`);
   });
   for (let i = 0; i < 16; i++) {
@@ -365,7 +390,7 @@ function teamInstructions(t) {
     s += g(p, `<rect x="${x}" y="${y}" width="46" height="44" rx="7" fill="${C.greenFill}" stroke="${C.green}" stroke-width="3"/>`);
   }
   DEV.forEach((d, i) => {
-    const pa = ramp(t, T.dev + i * .15, .4);
+    const pa = ramp(t, T.dev2 + i * .15, .4);
     s += person(200, d.y, pa, d.c, 1.15);
     // the private prompt sheet: beside its developer, then up into the shared rules
     const sheetA = ramp(t, T.keeps + i * .15, .4);
@@ -374,9 +399,9 @@ function teamInstructions(t) {
     s += doc(sx, sy, 76, 96, sheetA * (1 - ramp(t, T.live + .7 + i * .15, .3)), { color: d.c, fill: d.f, lines: 4 });
     s += lock(sx + 62, sy + 90, ramp(t, T.nobody + i * .12, .3) * (1 - ramp(t, T.inG, .3)), d.c);
     // their own agent, sending changes to the codebase
-    const ag = win(t, T.dev + .2 + i * .15, T.inG + .3, .4);
+    const ag = win(t, T.dev2 + .2 + i * .15, T.inG + .3, .4);
     s += agentBox(390, d.y - 70, 170, 140, '', ag, { color: d.c, fill: d.f });
-    const fl = win(t, T.dev + .5, T.inG + .2, .3);
+    const fl = win(t, T.dev2 + .5, T.inG + .2, .3);
     s += `<path d="M570,${d.y} C900,${d.y} 1150,${REPO.y + REPO.h / 2} ${REPO.x - 10},${REPO.y + REPO.h / 2}" fill="none" stroke="${d.c}" stroke-width="3.5" stroke-dasharray="10 8" opacity="${op(fl * .8)}"/>`;
     // in the solution, each developer edits the shared rules
     const ry = RULES.y + RULES.h / 2 + (i - 1) * 40;
@@ -394,13 +419,12 @@ function teamInstructions(t) {
     let r = `<rect x="${RULES.x}" y="${RULES.y}" width="${RULES.w}" height="${RULES.h}" rx="16" fill="#fff" stroke="${C.green}" stroke-width="3.5"/>` +
       txt(RULES.x + RULES.w / 2, RULES.y + 40, 'team rules · one repository', { size: 24, weight: 700, fill: C.green });
     RCH.forEach(([id, n], k) => {
-      const cx = RULES.x + 30 + (k % 2) * 245, cy = RULES.y + 70 + Math.floor(k / 2) * 66;
+      const cx = RULES.x + 22 + (k % 2) * 334, cy = RULES.y + 70 + Math.floor(k / 2) * 70;
       const kind = id === 'T2' ? (tRed > .5 ? 'red' : tNew > .5 ? 'green' : 'grey') : 'grey';
       const pal = { grey: [C.greyFill, C.grey], red: [C.redFill, C.red], green: [C.greenFill, C.green] }[kind];
-      r += `<rect x="${cx}" y="${cy}" width="215" height="50" rx="10" fill="${pal[0]}" stroke="${pal[1]}" stroke-width="2.5"/>` +
-        txt(cx + 14, cy + 33, id, { size: 21, weight: 700, fill: pal[1], anchor: 'start', mono: true }) +
-        txt(cx + 62, cy + 33, n, { size: 21, weight: 600, fill: pal[1], anchor: 'start' });
-      if (id === 'T2') r += txt(cx + 194, cy + 33, tNew > .5 ? 'v2' : 'v1', { size: 17, weight: 700, fill: pal[1], anchor: 'end', mono: true });
+      r += `<rect x="${cx}" y="${cy}" width="322" height="54" rx="10" fill="${pal[0]}" stroke="${pal[1]}" stroke-width="2.5"/>` +
+        txt(cx + 14, cy + 34, n, { size: 17, weight: 600, fill: pal[1], anchor: 'start' });
+      if (id === 'T2') r += txt(cx + 308, cy + 34, tNew > .5 ? 'v2' : 'v1', { size: 16, weight: 700, fill: pal[1], anchor: 'end', mono: true });
     });
     s += g(ra, r);
     // the pipeline below the rules
@@ -419,7 +443,7 @@ function teamInstructions(t) {
     // a rejection the team disagrees with goes up to the rule; after the fix, changes pass
     const tg = S5G.gx + 4 * S5G.step + S5G.w / 2;
     const pr = clamp((t - (T.rejects + .2)) / 1.3);
-    if (pr > 0 && pr < 1) { const [x, y] = arc([tg, S5G.y - 20], [RULES.x + 30 + 107, RULES.y + 70 + 66 + 25], -60, ease(pr)); s += slip(x, y, 'T2', 1, .9); }
+    if (pr > 0 && pr < 1) { const [x, y] = arc([tg, S5G.y - 20], [RULES.x + 22 + 160, RULES.y + 70 + 70 + 27], -60, ease(pr)); s += slip(x, y, 'tests rule', 1, .9); }
     s += cross(tg, S5G.y + 50, win(t, T.rejects + .1, T.fixes + .3, .2), 16);
     for (let i = 0; i < 6; i++) {
       const t0 = T.later + i * .55, u = clamp((t - t0) / 1.4);
@@ -435,19 +459,116 @@ function teamInstructions(t) {
   return { svg: g(sa, s), html: h };
 }
 
+// ---------------------------------------------------------------- 5b. skills can be left out; reviewers cannot
+const SK = { lane: 560, ax: 150, cards: [620, 960, 1300], end: 1700 };
+function skillsScene(t) {
+  const a0 = T.skills - .5, a1 = T.rec - .5, sa = win(t, a0, a1, .5);
+  if (sa < .01) return { svg: '', html: '' };
+  let s = '';
+  const lane = SK.lane, toGate = ramp(t, T.revG, 1.0);
+  s += agentBox(SK.ax, lane - 85, 200, 170, 'agent', ramp(t, T.skills, .5));
+  s += `<line x1="${SK.ax + 210}" y1="${lane}" x2="${SK.end - 40}" y2="${lane}" stroke="${C.line}" stroke-width="3" opacity="${op(ramp(t, T.skills, .5))}"/>`;
+  s += doc(SK.end - 40, lane - 48, 76, 96, ramp(t, T.skills + .3, .4), { color: C.blue, fill: C.blueFill, lines: 4 }) +
+    txt(SK.end, lane + 84, 'the change', { size: 22, fill: C.blue, a: ramp(t, T.skills + .3, .4) });
+  const names = ['comments', 'architecture', 'tests'];
+  SK.cards.forEach((cx, k) => {
+    const ap = ramp(t, T.skilldef + k * .15, .4);
+    const skipped = k === 1, loaded = !skipped && t > T.decides + k * .4;
+    // a skill card above the path; as a reviewer it drops into the path and spans it
+    const y = lerp(250, lane - 150, toGate), h = lerp(150, 300, toGate), w = lerp(170, 150, toGate);
+    const col = toGate > .5 ? C.grey : skipped && t > T.leave ? C.faint : C.purple;
+    s += g(ap, `<rect x="${f1(cx - w / 2)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="14" fill="${toGate > .5 ? '#fff' : C.purpleFill}" stroke="${col}" stroke-width="3"${skipped && t > T.leave && toGate < .5 ? ' stroke-dasharray="9 7"' : ''}/>` +
+      (toGate > .5 ? `<rect x="${f1(cx - w / 2)}" y="${f1(y)}" width="13" height="${f1(h)}" rx="6" fill="${C.grey}"/><rect x="${f1(cx + w / 2 - 13)}" y="${f1(y)}" width="13" height="${f1(h)}" rx="6" fill="${C.grey}"/>` : '') +
+      txt(cx, y - 16, toGate > .5 ? `${names[k]} reviewer` : `${names[k]} skill`, { size: 22, weight: 700, fill: col }) +
+      (toGate < .5 && !(skipped && t > T.leave) ? [0, 1, 2, 3].map((j) => `<line x1="${f1(cx - w / 2 + 22)}" y1="${f1(y + 34 + j * 26)}" x2="${f1(cx + w / 2 - 22 - (j % 2) * 30)}" y2="${f1(y + 34 + j * 26)}" stroke="${col}" stroke-width="4" stroke-linecap="round" opacity="${op(.5 * (1 - toGate * 2))}"/>`).join('') : ''));
+    // which skills the agent loads
+    if (toGate < .5) {
+      const la = loaded ? ramp(t, T.decides + k * .4, .3) : 0;
+      s += `<path d="M${SK.ax + 180},${lane - 70} L${cx},${f1(y + h + 6)}" fill="none" stroke="${C.purple}" stroke-width="3" opacity="${op(la * (1 - toGate * 2))}"/>`;
+      if (skipped) s += txt(cx, y + h / 2 + 8, 'not loaded', { size: 21, fill: C.faint, a: ramp(t, T.leave, .3) * (1 - toGate * 2) });
+    } else {
+      const pass = SK.ax + 210 + (t - T.every) / 2.6 * (SK.end - 80 - SK.ax - 210);
+      s += check(cx, y + 60, ramp(t, T.every + .2 + (cx - SK.ax - 210) / (SK.end - 290 - SK.ax) * 2.6, .2));
+    }
+  });
+  // the change travels: under the skills, then through every reviewer
+  const u1 = clamp((t - (T.decides + 1.2)) / 2.2), u2 = clamp((t - (T.every + .2)) / 2.6);
+  if (u1 > 0 && t < T.revG) s += commitDot(lerp(SK.ax + 220, SK.end - 60, ease(u1)), lane, 1 - ramp(t, T.revG - .4, .3), C.blue);
+  if (u2 > 0) s += commitDot(lerp(SK.ax + 220, SK.end - 60, u2), lane, 1, u2 >= 1 ? C.green : C.blue);
+  let h = header(t, a0 + .1, T.revG - .4, 'problem', 'An agent can leave a skill out');
+  h += header(t, T.revG - .3, a1, 'solution', 'A reviewer cannot be skipped');
+  h += cap(t, T.skilldef, T.revG - .2, '<b>Skill:</b> a set of instructions an agent loads when it judges them relevant.');
+  h += cap(t, T.every, a1, 'Every change passes through every reviewer before it is approved.');
+  return { svg: g(sa, s), html: h };
+}
+
+// ---------------------------------------------------------------- 5c. the record of every check
+function database(cx, top, w, h, a = 1) {
+  const ry = 22;
+  return g(a, `<path d="M${cx - w / 2},${top} v${h} a${w / 2},${ry} 0 0 0 ${w},0 v${-h}" fill="#fff" stroke="${C.grey}" stroke-width="3.5"/>` +
+    `<ellipse cx="${cx}" cy="${top}" rx="${w / 2}" ry="${ry}" fill="${C.greyFill}" stroke="${C.grey}" stroke-width="3.5"/>` +
+    `<path d="M${cx - w / 2},${top + h / 3} a${w / 2},${ry} 0 0 0 ${w},0 M${cx - w / 2},${top + 2 * h / 3} a${w / 2},${ry} 0 0 0 ${w},0" fill="none" stroke="${C.line}" stroke-width="3"/>`);
+}
+const REC_ROWS = [
+  ['item 9', 'round 1', 'tests', 'reject', 'public functions have tests'],
+  ['item 9', 'round 2', 'tests', 'reject', 'public functions have tests'],
+  ['item 9', 'round 3', 'tests', 'reject', 'public functions have tests'],
+  ['item 9', 'round 4', 'tests', 'reject', 'public functions have tests'],
+  ['item 10', 'round 1', 'comments', 'approve', ''],
+];
+function recordScene(t) {
+  const a0 = T.rec - .5, a1 = T.step - .5, sa = win(t, a0, a1, .5);
+  if (sa < .01) return { svg: '', html: '' };
+  let s = '';
+  // the gates feed the record
+  for (let k = 0; k < 5; k++) {
+    const x = 90 + k * 82, ap = ramp(t, T.rec + k * .08, .3);
+    s += g(ap, `<rect x="${x}" y="230" width="62" height="92" rx="9" fill="#fff" stroke="${C.grey}" stroke-width="3"/>` +
+      `<rect x="${x}" y="230" width="8" height="92" rx="4" fill="${C.grey}"/><rect x="${x + 54}" y="230" width="8" height="92" rx="4" fill="${C.grey}"/>`);
+    s += `<path d="M${x + 31},330 Q${x + 31},400 ${300},430" fill="none" stroke="${C.line}" stroke-width="2.5" opacity="${op(ap)}"/>`;
+  }
+  s += database(300, 450, 220, 200, ramp(t, T.rec + .4, .4));
+  s += txt(300, 720, 'every run, verdict', { size: 21, fill: C.muted, a: ramp(t, T.rec + .6, .4) }) + txt(300, 748, 'and finding', { size: 21, fill: C.muted, a: ramp(t, T.rec + .6, .4) });
+  // the rows, each with the rule behind a rejection
+  REC_ROWS.forEach((r, i) => {
+    const y = 470 + i * 56, a = ramp(t, T.rec + .9 + i * .35, .3), bad = r[3] === 'reject';
+    const hot = bad && t > T.same - .2 ? ramp(t, T.same - .2, .3) : 0;
+    s += g(a, (hot > .01 ? `<rect x="540" y="${y - 32}" width="770" height="46" rx="8" fill="${C.redFill}" opacity="${op(hot)}"/>` : '') +
+      txt(556, y, r[0], { size: 18, anchor: 'start', mono: true, fill: C.muted }) + txt(656, y, r[1], { size: 18, anchor: 'start', mono: true, fill: C.muted }) +
+      txt(766, y, r[2], { size: 18, anchor: 'start', mono: true }) + txt(886, y, r[3], { size: 18, anchor: 'start', mono: true, fill: bad ? C.red : C.green }) +
+      txt(996, y, r[4], { size: 18, anchor: 'start', fill: C.ink, a: ramp(t, T.ruleb, .3) }));
+  });
+  // an agent reads the record and suggests a change to the rule, for the team to review
+  const ra = ramp(t, T.readrec, .4);
+  s += agentBox(1460, 250, 170, 140, 'agent', ra, { size: 22 });
+  s += `<path d="M1300,440 Q1380,330 1456,320" fill="none" stroke="${C.blue}" stroke-width="3" stroke-dasharray="7 6" opacity="${op(ra)}"/>`;
+  const sg = ramp(t, T.suggest, .5);
+  s += g(sg, `<rect x="1350" y="470" width="530" height="200" rx="16" fill="${C.amberFill}" stroke="${C.amberDark}" stroke-width="3"/>` +
+    txt(1374, 510, 'Suggested change to the tests rule', { size: 22, weight: 700, fill: C.amberDark, anchor: 'start' }) +
+    txt(1374, 550, 'It keeps rejecting UI code that cannot', { size: 20, weight: 500, anchor: 'start' }) +
+    txt(1374, 580, 'run without a screen. Ask for tests of', { size: 20, weight: 500, anchor: 'start' }) +
+    txt(1374, 610, 'the logic behind the UI instead.', { size: 20, weight: 500, anchor: 'start' }) +
+    `<path d="M1545,392 v76" stroke="${C.amberDark}" stroke-width="3"/>`);
+  const tr = ramp(t, T.teamrev, .4);
+  [0, 1, 2].forEach((k) => { s += person(1545 + k * 70, 760, tr, C.amberDark, .8); });
+  s += check(1695, 724, ramp(t, T.teamrev + .6, .3), 16) + txt(1615, 830, 'the team reviews it', { size: 21, fill: C.amberDark, a: tr });
+  const h = header(t, a0 + .1, a1, '', 'Every check is recorded');
+  return { svg: g(sa, s), html: h };
+}
+
 // ---------------------------------------------------------------- 6. one step in the process
 const SEG = (() => {
-  const items = [['Decide what to build', 280], ['Write specs', 230], ['Gauntlet', 260], ['Merged to main', 250], ['Release', 200]];
+  const items = [['Decide what to build', 280], ['Write the change', 250], ['Gauntlet', 240], ['Pull request', 230], ['Release', 190]];
   const gap = 56, total = items.reduce((a, [, w]) => a + w, 0) + gap * (items.length - 1);
   let x = (1920 - total) / 2;
   return items.map(([n, w]) => { const r = { n, x, w }; x += w + gap; return r; });
 })();
 const SY = 520, SH = 100;
 function oneStep(t) {
-  const a0 = T.step - .5, a1 = T.close - .6, sa = win(t, a0, a1, .5);
+  const a0 = T.step - .5, a1 = T.people - .5, sa = win(t, a0, a1, .5);
   if (sa < .01) return { svg: '', html: '' };
   let s = '';
-  const team = ramp(t, T.deciding, .5), lit = ramp(t, T.step + .5, .5), fdim = 1 - .7 * ramp(t, T.runs - .2, .6);
+  const team = ramp(t, T.deciding, .5), lit = ramp(t, T.step + .5, .5), fdim = 1 - .7 * ramp(t, T.small - .2, .6);
   SEG.forEach((g0, i) => {
     const p = ramp(t, T.step - .3 + i * .1, .4);
     const isG = i === 2, isTeam = i < 2;
@@ -460,14 +581,14 @@ function oneStep(t) {
   // a spec goes in, a merged change comes out
   const G = SEG[2];
   const u1 = clamp((t - T.takes) / 1.0);
-  if (u1 > 0 && u1 < 1.0) s += doc(lerp(SEG[1].x + SEG[1].w / 2, G.x + 30, ease(u1)) - 22, SY - 80, 44, 54, Math.min(1, (1 - u1) * 5), { color: C.amberDark, fill: C.amberFill, lines: 2 });
-  const u2 = clamp((t - T.merged + .2) / 1.0);
+  if (u1 > 0 && u1 < 1.0) s += commitDot(lerp(SEG[1].x + SEG[1].w / 2, G.x + 30, ease(u1)), SY - 50, Math.min(1, (1 - u1) * 5), C.purple);
+  const u2 = clamp((t - T.takes - 1.6) / 1.0);
   if (u2 > 0 && u2 < 1) s += commitDot(lerp(G.x + G.w - 30, SEG[3].x + SEG[3].w / 2, ease(u2)), SY - 50, Math.min(1, (1 - u2) * 5), C.green);
   // the team owns the steps before it
   const tx = SEG[0].x, tw = SEG[1].x + SEG[1].w - tx;
   s += g(team, `<path d="M${f1(tx)},${SY + SH + 24} v14 h${f1(tw)} v-14" fill="none" stroke="${C.amberDark}" stroke-width="3"/>` +
     [0, 1, 2].map((k) => person(tx + tw / 2 - 70 + k * 70, SY + SH + 110, 1, C.amberDark, .8)).join('') +
-    txt(tx + tw / 2, SY + SH + 186, 'the team', { size: 26, weight: 700, fill: C.amberDark }));
+    txt(tx + tw / 2, SY + SH + 186, 'the team, with its own tools', { size: 24, weight: 700, fill: C.amberDark }));
   // the software factory: one machine over every step
   const fa = ramp(t, T.factory, .6) * fdim, fx = SEG[0].x - 20, fw = SEG[4].x + SEG[4].w + 20 - fx;
   if (fa > .01) {
@@ -480,25 +601,102 @@ function oneStep(t) {
     });
     s += g(fa, m);
   }
-  // zoom in: one repository, one reviewer, then another
-  const za = ramp(t, T.runs, .6);
+  // zoom in: a small program on your own machine, with no service to set up
+  const za = ramp(t, T.small, .6);
   if (za > .01) {
-    const zx = G.x + G.w / 2 - 200, zy = SY + SH + 70;
-    let z = `<path d="M${f1(G.x)},${SY + SH} L${f1(zx)},${zy} M${f1(G.x + G.w)},${SY + SH} L${f1(zx + 660)},${zy}" stroke="${C.blueLine}" stroke-width="2.5" stroke-dasharray="6 6"/>` +
-      `<rect x="${f1(zx)}" y="${zy}" width="660" height="250" rx="18" fill="#fff" stroke="${C.blue}" stroke-width="3"/>` +
-      txt(zx + 24, zy + 40, 'your repository', { size: 22, weight: 700, fill: C.blue, anchor: 'start' });
-    z += agentBox(zx + 40, zy + 70, 150, 140, 'worker', 1, { size: 21 });
-    [0, 1].forEach((k) => {
-      const x = zx + 260 + k * 150, p = k === 0 ? ramp(t, T.single2 - .2, .4) : ramp(t, T.single2 + 1.0, .5), dx = (1 - p) * 60;
-      z += g(p, `<rect x="${f1(x + dx)}" y="${zy + 75}" width="110" height="130" rx="12" fill="#fff" stroke="${C.grey}" stroke-width="3"/>` +
-        `<rect x="${f1(x + dx)}" y="${zy + 75}" width="11" height="130" rx="5" fill="${C.grey}"/><rect x="${f1(x + dx + 99)}" y="${zy + 75}" width="11" height="130" rx="5" fill="${C.grey}"/>` +
-        txt(x + dx + 55, zy + 230, k ? 'reviewer 2' : 'reviewer 1', { size: 18, fill: C.muted }));
-    });
-    z += `<path d="M${f1(zx + 190)},${zy + 140} H${f1(zx + 620)}" stroke="${C.line}" stroke-width="3"/>`;
+    const zw = 820, zx = G.x + G.w / 2 - zw / 2 + 120, zy = SY + SH + 60, zh = 250;
+    let z = `<path d="M${f1(G.x)},${SY + SH} L${f1(zx)},${zy} M${f1(G.x + G.w)},${SY + SH} L${f1(zx + zw)},${zy}" stroke="${C.blueLine}" stroke-width="2.5" stroke-dasharray="6 6"/>` +
+      `<rect x="${f1(zx)}" y="${zy}" width="${zw}" height="${zh}" rx="18" fill="#fff" stroke="${C.blue}" stroke-width="3"/>` +
+      txt(zx + 24, zy + 40, 'your machine', { size: 22, weight: 700, fill: C.blue, anchor: 'start' });
+    // one git repository
+    const ra = ramp(t, T.repo, .4), rx = zx + 110, ry = zy + 130;
+    z += g(ra, `<line x1="${rx - 40}" y1="${ry + 20}" x2="${rx + 40}" y2="${ry + 20}" stroke="${C.green}" stroke-width="5"/>` +
+      `<path d="M${rx - 10},${ry + 20} C${rx - 10},${ry - 20} ${rx},${ry - 25} ${rx + 30},${ry - 25}" fill="none" stroke="${C.purple}" stroke-width="5"/>` +
+      `<circle cx="${rx - 30}" cy="${ry + 20}" r="8" fill="${C.green}"/><circle cx="${rx + 30}" cy="${ry - 25}" r="8" fill="#fff" stroke="${C.purple}" stroke-width="4"/>` +
+      txt(rx, ry + 72, 'one git repository', { size: 19, fill: C.muted }));
+    // Docker containers and a database file
+    const ua = ramp(t, T.using + .4, .4), cx2 = zx + 330;
+    z += g(ua, [0, 1, 2].map((k) => `<rect x="${cx2 - 50 + (k % 2) * 52}" y="${zy + 92 + Math.floor(k / 2) * 44}" width="46" height="38" rx="6" fill="${C.blueFill}" stroke="${C.blue}" stroke-width="3"/>`).join('') +
+      txt(cx2, zy + 202, 'Docker', { size: 19, fill: C.muted }));
+    z += database(zx + 520, zy + 100, 90, 60, ramp(t, T.using + .8, .4)) + txt(zx + 520, zy + 202, 'database file', { size: 19, fill: C.muted, a: ramp(t, T.using + .8, .4) });
+    // one reviewer to start with
+    const ga = ramp(t, T.single2 - .2, .4), gx = zx + 690;
+    z += g(ga, `<rect x="${gx - 45}" y="${zy + 80}" width="90" height="110" rx="10" fill="#fff" stroke="${C.grey}" stroke-width="3"/>` +
+      `<rect x="${gx - 45}" y="${zy + 80}" width="10" height="110" rx="5" fill="${C.grey}"/><rect x="${gx + 35}" y="${zy + 80}" width="10" height="110" rx="5" fill="${C.grey}"/>` +
+      txt(gx, zy + 222, 'one reviewer', { size: 19, fill: C.muted }));
     s += g(za, z);
+    // no hosted service
+    const na = ramp(t, T.noserv, .4), nx = zx + zw + 130, ny = zy + 110;
+    s += g(na, `<path d="M${nx - 60},${ny + 20} a28,28 0 0 1 10,-52 a38,38 0 0 1 70,-8 a30,30 0 0 1 40,40 a22,22 0 0 1 -6,40 z" fill="${C.greyFill}" stroke="${C.faint}" stroke-width="3"/>` +
+      `<path d="M${nx - 50},${ny - 50} L${nx + 50},${ny + 30}" stroke="${C.red}" stroke-width="6" stroke-linecap="round"/>` +
+      txt(nx, ny + 70, 'no service', { size: 20, fill: C.muted }) + txt(nx, ny + 96, 'to set up', { size: 20, fill: C.muted }));
   }
   let h = header(t, a0 + .1, a1, '', 'One step in the process');
-  h += cap(t, T.factory, T.runs - .2, '<b>Software factory:</b> a system in which agents handle work from request to production.');
+  h += cap(t, T.factory, T.small - .2, '<b>Software factory:</b> a system in which agents handle work from request to production.');
+  return { svg: g(sa, s), html: h };
+}
+
+// ---------------------------------------------------------------- 6b. where people spend their time
+const PR_ROWS = ['public functions have docstrings', 'follows the house style', 'new dependencies need a reason', 'no duplicated logic', 'public functions have tests'];
+function peopleScene(t) {
+  const a0 = T.people - .5, a1 = T.close - .6, sa = win(t, a0, a1, .5);
+  if (sa < .01) return { svg: '', html: '' };
+  let s = '';
+  const up = ramp(t, T.decide, .8), dim = 1 - .6 * up;
+  // the pull request arrives having passed the gauntlet
+  const pa = ramp(t, T.people, .5), px = 150, py = 560;
+  let pr = `<rect x="${px}" y="${py}" width="660" height="340" rx="18" fill="#fff" stroke="${C.green}" stroke-width="3.5"/>` +
+    `<circle cx="${px + 40}" cy="${py + 38}" r="9" fill="none" stroke="${C.green}" stroke-width="4"/><circle cx="${px + 40}" cy="${py + 82}" r="9" fill="none" stroke="${C.green}" stroke-width="4"/>` +
+    `<line x1="${px + 40}" y1="${py + 47}" x2="${px + 40}" y2="${py + 73}" stroke="${C.green}" stroke-width="4"/>` +
+    txt(px + 74, py + 52, 'pull request', { size: 28, weight: 700, anchor: 'start' }) +
+    txt(px + 74, py + 86, 'passed the gauntlet', { size: 22, weight: 600, fill: C.green, anchor: 'start', a: ramp(t, T.passed, .4) });
+  PR_ROWS.forEach((r, k) => {
+    const y = py + 140 + k * 40, a = ramp(t, T.passed + .2 + k * .15, .3);
+    pr += check(px + 50, y - 7, a, 13) + txt(px + 78, y, r, { size: 21, anchor: 'start', fill: C.muted, a });
+  });
+  s += g(pa * dim, pr);
+  // the person reviewing it looks at what only a person can judge
+  const ra = ramp(t, T.only - .4, .5), rx = 1000, ry = 700;
+  s += g(ra * dim, person(rx, ry, 1, C.amberDark, 1.2) + txt(rx, ry + 76, 'person reviewing it', { size: 22, fill: C.amberDark }) +
+    `<path d="M${px + 676},${py + 170} L${rx - 70},${ry - 20}" stroke="${C.line}" stroke-width="3"/>` +
+    `<rect x="1130" y="${ry - 110}" width="620" height="170" rx="16" fill="${C.amberFill}" stroke="${C.amberDark}" stroke-width="3"/>` +
+    txt(1156, ry - 66, 'Is this the right change?', { size: 26, weight: 600, anchor: 'start' }) +
+    txt(1156, ry - 24, 'Does it fit how the system should grow?', { size: 26, weight: 600, anchor: 'start' }) +
+    txt(1156, ry + 18, 'What do the rules not cover yet?', { size: 26, weight: 600, anchor: 'start' }));
+  // the people on the team work at the level above
+  const ta = up;
+  if (ta > .01) {
+    let u = '';
+    [0, 1, 2].forEach((k) => { u += person(190 + k * 80, 260, 1, C.amberDark, .95); });
+    u += txt(270, 340, 'the team', { size: 24, weight: 700, fill: C.amberDark });
+    // the architecture
+    const aa = ramp(t, T.decide + .3, .4), ax = 470;
+    let arch = `<rect x="${ax}" y="150" width="400" height="260" rx="16" fill="#fff" stroke="${C.amberDark}" stroke-width="3"/>` +
+      txt(ax + 200, 192, 'architecture', { size: 24, weight: 700, fill: C.amberDark });
+    [[ax + 40, 230], [ax + 250, 230], [ax + 145, 320]].forEach(([x, y]) => { arch += `<rect x="${x}" y="${y}" width="110" height="56" rx="8" fill="${C.amberFill}" stroke="${C.amberDark}" stroke-width="2.5"/>`; });
+    arch += `<path d="M${ax + 150},258 L${ax + 250},258 M${ax + 95},286 L${ax + 160},320 M${ax + 305},286 L${ax + 240},320" stroke="${C.amberDark}" stroke-width="2.5"/>`;
+    u += g(aa, arch);
+    // the qualities the code needs
+    const qa = ramp(t, T.qualities, .4), qx = 910;
+    u += g(qa, `<rect x="${qx}" y="150" width="450" height="260" rx="16" fill="#fff" stroke="${C.amberDark}" stroke-width="3"/>` +
+      txt(qx + 225, 192, 'qualities the code needs', { size: 24, weight: 700, fill: C.amberDark }) +
+      ['every public function is documented', 'the domain never touches the database', 'new behaviour comes with tests'].map((l, k) =>
+        txt(qx + 24, 248 + k * 48, '• ' + l, { size: 19, anchor: 'start' })).join(''));
+    // the agents check every change against them
+    const ga = ramp(t, T.agentsCheck, .4), gx = 1450;
+    let gs = `<path d="M${qx + 456},280 L${gx - 10},280" stroke="${C.line}" stroke-width="3"/>`;
+    for (let k = 0; k < 5; k++) {
+      const x = gx + k * 82;
+      gs += `<rect x="${x}" y="220" width="64" height="120" rx="9" fill="#fff" stroke="${C.grey}" stroke-width="3"/>` +
+        `<rect x="${x}" y="220" width="8" height="120" rx="4" fill="${C.grey}"/><rect x="${x + 56}" y="220" width="8" height="120" rx="4" fill="${C.grey}"/>` +
+        check(x + 32, 262, ramp(t, T.agentsCheck + .5 + k * .15, .2), 13);
+    }
+    gs += txt(gx + 196, 384, 'reviewers check every change', { size: 21, fill: C.muted });
+    u += g(ga, gs);
+    s += g(ta, u);
+  }
+  let h = header(t, a0 + .1, a1, '', 'Where people spend their time');
+  h += cap(t, T.passed, T.decide - .2, 'The pull request reaches a person after every reviewer has approved it.');
   return { svg: g(sa, s), html: h };
 }
 
@@ -507,7 +705,7 @@ function endCard(t) {
   const a = ramp(t, T.close - .3, .6), b = ramp(t, T.voEnd + .2, .6);
   return el('center', 'top:300px', `<div style="font-size:60px;font-weight:700;line-height:1.25;letter-spacing:-.6px;max-width:1500px;margin:0 auto">Gauntlet lets agents revise a change until it meets your team’s written rules.</div>`, a) +
     el('center', 'top:620px', `<div class="kicker">A first step</div>` +
-      `<div style="font-size:42px;font-weight:600;color:${C.blue};line-height:1.35;max-width:1400px;margin:18px auto 0">Write down one rule your team already agrees on, and give it a reviewer.</div>`, b);
+      `<div style="font-size:42px;font-weight:600;color:${C.blue};line-height:1.35;max-width:1400px;margin:18px auto 0">Write down one rule your team already agrees on, give it a reviewer, and run your next branch through it.</div>`, b);
 }
 
 // ---------------------------------------------------------------- dispatch
@@ -515,10 +713,11 @@ const DEFS = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" marker
 const svg = document.getElementById('v'), ov = document.getElementById('ov');
 window.render = (t) => {
   T = T || times();
-  background(t, [[T.change - 3.4, T.out - .4, 'problem'], [T.out - .4, T.teams - .6, 'solution'], [T.teams - .6, T.inG - .3, 'problem'], [T.inG - .3, T.step - .5, 'solution']]);
+  background(t, [[T.change - 3.4, T.out - .4, 'problem'], [T.out - .4, T.teams - .6, 'solution'], [T.teams - .6, T.inG - .3, 'problem'], [T.inG - .3, T.skills - .5, 'solution'],
+    [T.skills - .5, T.revG - .3, 'problem'], [T.revG - .3, T.rec - .5, 'solution']]);
   let s = DEFS, h = '';
   if (t < 4) h += title(t);
-  for (const f of [youAreTheLoop, theLoop, teamInstructions, oneStep]) {
+  for (const f of [youAreTheLoop, theLoop, teamInstructions, skillsScene, recordScene, oneStep, peopleScene]) {
     const o = f(t);
     s += o.svg;
     h += o.html;

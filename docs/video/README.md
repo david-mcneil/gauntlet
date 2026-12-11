@@ -1,17 +1,24 @@
 # Gauntlet explainer video
 
-[out/gauntlet.mp4](out/gauntlet.mp4) is a narrated video of about two minutes that explains the ideas behind
+[out/gauntlet.mp4](out/gauntlet.mp4) is a narrated video of about three minutes that explains the ideas behind
 gauntlet to developers who might run it, with subtitles in [out/gauntlet.srt](out/gauntlet.srt).
 
 It covers:
 
 - why a loop with reviewer agents gets more done than one where a person reviews every round;
+- how developers keep writing code as they do now and send their branch through the loop before opening a pull
+  request (`bb review`): the worker fixes what the reviewers reject, on a new branch;
 - how one set of team rules replaces each developer's private prompts;
-- where gauntlet fits in the process: it takes a spec and returns a merged change, and the team decides what to
-  build and writes the specs.
+- how a reviewer differs from a skill: an agent decides whether to load a skill, but every change passes every
+  reviewer;
+- how the record of every run, verdict and finding lets an agent suggest changes to the rules;
+- where gauntlet fits in the process, and that it is a small program on your own machine with no service to set
+  up;
+- how people's time moves to the architecture and the qualities the code needs, because a pull request reaches
+  a person only after it has passed the gauntlet.
 
-The figures in it (seven rounds in 51 minutes) come from one test run against a small project. The rule IDs,
-commit IDs and versions on screen are examples.
+The figures in it (seven rounds in 51 minutes) come from one test run against a small project. The commit IDs,
+rule versions and record rows on screen are examples.
 
 ## How it is made
 

@@ -8,7 +8,17 @@
   Any failure, a blocked worker, or running out of rounds sends the item to
   needs_human. Items stay in implementing or reviewing if the daily budget, a
   usage limit or a rejected credential stops the pipeline, and resume from
-  there on the next run."
+  there on the next run.
+
+  A review item starts from a branch someone has already written, before it
+  goes into a pull request. The reviewers check it first; a rejection sends it
+  to the worker as usual, and the worker's fixes go on gauntlet/<id>, so the
+  original branch is never changed. Nothing is merged:
+
+    queued -> reviewing -> approved      (gauntlet/<id> points at the approved commit)
+               ^     |
+               |     +-- rejected --> implementing   (up to :max-rounds times)
+               +---------------------------+"
   (:require [clojure.data.json :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -44,6 +54,8 @@
   "Review the commit checked out at /work, following your instructions. Write /out/verdict.json when finished.")
 
 (defn- branch-name [item] (str "gauntlet/" (:id item)))
+
+(defn- review-item? [item] (= "review" (:kind item)))
 
 (defn- mkdirs [& parts]
   (doto (apply io/file parts) (.mkdirs)))
@@ -292,7 +304,44 @@
       (do (git/fast-forward! repo main (:base-sha item) (:head-sha item))
           (merged)))))
 
+;; Review items: the end of the line when no worker is involved
+
+(defn- approve-review!
+  "Ends an approved review item: points gauntlet/<id> at the approved commit
+  for the pull request. Nothing is merged."
+  [{:keys [ds config]} item]
+  (let [branch (branch-name item)]
+    (git/git! (:repo config) "update-ref" (str "refs/heads/" branch) (:head-sha item))
+    (db/update-item! ds (:id item) {:status "approved" :note nil})
+    {:item-id (:id item) :status "approved" :sha (:head-sha item) :branch branch}))
+
 ;; Driver
+
+(defn- start-review!
+  "Starts a review item: reviews the branch's commits that are not on main, as
+  of the branch's current tip."
+  [{:keys [ds config] :as ctx} item]
+  (let [repo   (:repo config)
+        branch (:branch item)
+        main   (or (git/rev-parse repo (:main-branch config))
+                   (throw (ex-info (str "branch not found: " (:main-branch config)) {})))
+        head   (git/rev-parse repo branch)
+        base   (when head (git/merge-base repo main head))]
+    (cond
+      (nil? head)
+      (to-needs-human ctx item (str "branch not found in the project repo: " branch))
+
+      (nil? base)
+      (to-needs-human ctx item (str branch " has no history in common with " (:main-branch config)))
+
+      (= head base)
+      (to-needs-human ctx item (str branch " has no commits that are not on " (:main-branch config)))
+
+      :else
+      (do (db/update-item! ds (:id item) {:status "reviewing" :base_sha base :head_sha head
+                                          :round 1 :note nil})
+          (emit ctx {:type :review-started :item-id (:id item) :branch branch :base base :head head})
+          (db/item ds (:id item))))))
 
 (defn- start! [{:keys [ds config] :as ctx} item]
   (let [base (or (git/rev-parse (:repo config) (:main-branch config))
@@ -308,18 +357,23 @@
   [{:keys [ds config defs] :as ctx} item]
   (case (:status item)
     "queued"
-    (start! ctx item)
+    (if (review-item? item) (start-review! ctx item) (start! ctx item))
 
     "implementing"
-    (if (over-budget? ctx (defs/worker defs))
+    (cond
+      (over-budget? ctx (defs/worker defs))
       {:item-id (:id item) :status "implementing" :stopped :budget}
+
+      :else
       (implement! ctx item))
 
     "reviewing"
     (loop [[agent & more] (defs/reviewers defs)]
       (cond
         (nil? agent)
-        (merge! ctx item)
+        (if (review-item? item)
+          (approve-review! ctx item)
+          (merge! ctx item))
 
         (over-budget? ctx agent)
         {:item-id (:id item) :status "reviewing" :stopped :budget}
@@ -340,7 +394,8 @@
                 (db/item ds (:id item)))))))))
 
 (defn process-item
-  "Runs an item until it is merged, needs a human, or the budget stops it."
+  "Runs an item until it is merged (a review item: approved), needs a human,
+  or the budget stops it."
   [ctx item]
   (loop [item item]
     (let [step (advance ctx item)]

@@ -9,11 +9,17 @@ commit.
 Agents are defined in a separate repository, read at a pinned ref. Every run
 records which definitions commit, agent version and model produced it.
 
-A two-minute video, [docs/video/out/gauntlet.mp4](https://github.com/user-attachments/assets/879c73fa-d2d0-440c-a444-ada1f6a902ae
-),
-explains the ideas behind gauntlet: a loop of reviewer agents in place of a
-person reviewing every round, one set of team rules in place of each
-developer's private prompts, and where gauntlet fits in the process.
+A three-minute video explains the ideas behind gauntlet: a loop of reviewer
+agents in place of a person reviewing every round, which a developer's own
+branch can go through before its pull request; one set of team rules in place
+of each developer's private prompts; reviewers that, unlike skills, no change
+can skip; a record of every check that agents can learn from; where gauntlet
+fits in the process; and how people's time moves to the architecture and the
+qualities the code needs, because a pull request reaches them only after it
+has passed the gauntlet. The file is
+[docs/video/out/gauntlet.mp4](docs/video/out/gauntlet.mp4).
+
+https://github.com/user-attachments/assets/879c73fa-d2d0-440c-a444-ada1f6a902ae
 
 ![Pipeline: a queued item goes to the worker, then through the reviewers in order, then to main. A rejection sends the blocking findings back to the worker.](docs/pipeline.svg)
 
@@ -46,6 +52,19 @@ change is accepted only when it gets through all of them in sequence.
 > The worker never talks to a person. The spec it is given is the only
 > description of the work, and the reviewers judge the change against the same
 > spec. A good spec says what should be true when the work is done.
+
+A developer can also send a branch they wrote through the same loop before
+its pull request. `bb review` runs the reviewers on it, and the worker fixes
+what they reject on a new branch, so developers can keep working the way they
+do now. See [Running your own branch through the gauntlet](#running-your-own-branch-through-the-gauntlet).
+
+Either way, a change reaches a person's code review only after it has passed
+every reviewer. The checks the team's rules describe are already done, so the
+person reviewing it can spend their time on what only a person can judge: is
+this the right change, and does it fit how the system should grow. Less work
+waits on human review, and the team's effort goes into the architecture and
+into describing the qualities the code needs, which the reviewers then check
+on every change.
 
 [docs/overview.md](docs/overview.md) goes further, with examples taken from a
 real queue: a complete agent definition, how agents reference context files,
@@ -97,6 +116,7 @@ Working with the queue:
 
 ```
 echo "Describe the change" | bb add "Title" -
+echo "What it does" | bb review "Title" my-branch -   # run a branch you wrote through the gauntlet
 bb list
 bb show 1                        # runs, verdicts, findings
 bb trace 1                       # the path the item took through the agents
@@ -278,8 +298,38 @@ something in the project), then either `requeue <id>` to retry it from the step
 it failed in, or leave it and queue a new item. There is no command yet to edit
 or delete a queued item.
 
+A review item ends as `approved` instead of `merged` (see the next section).
+
 `bb bootstrap` is a shortcut that queues a "Project setup" item written from
 the reviewer input commands in `gauntlet.edn`.
+
+## Running your own branch through the gauntlet
+
+A review item takes a branch a person wrote through the gauntlet before it goes
+into a pull request. The reviewers check it first. When one rejects it, the
+worker fixes the findings and the reviewers check again, as for any other item.
+The worker's commits go on `gauntlet/<id>`; your branch is not changed, and
+nothing is merged or pushed. You keep writing code as you do now.
+
+```
+bb review <title> <branch> [description-file]   # description-file may be - for stdin
+
+echo "Adds divide to calc.core; dividing by zero throws ex-info." | bb review "Division" divide -
+clojure -M:run run-next
+```
+
+- The branch must exist in the project repo (`:repo` in `gauntlet.edn`).
+- The reviewers check the branch's own commits: from where it left main to its
+  tip when the review starts. They get the title and description in place of a
+  spec, so say what the change should do; without a description they can only
+  judge the code.
+- When every reviewer approves, the item is `approved` and `gauntlet/<id>`
+  points at the approved commit: your branch's tip if nothing was rejected,
+  otherwise your commits followed by the worker's fixes. Open the pull request
+  from `gauntlet/<id>`. `bb trace <id>` shows what each reviewer found and what
+  the worker changed.
+- After `:max-rounds` rejections the item goes to `needs_human`, as for any item.
+- Review items share the queue with other items and run one at a time.
 
 ## Pipeline
 
@@ -287,6 +337,16 @@ the reviewer input commands in `gauntlet.edn`.
 queued -> implementing -> reviewing -> merged
                ^              |
                +-- rejected --+      at most :max-rounds times
+```
+
+A review item starts with the reviewers, because the branch already has the
+change, and is not merged:
+
+```
+queued -> reviewing -> approved           (gauntlet/<id> at the approved commit)
+           ^     |
+           |     +-- rejected --> implementing      at most :max-rounds times
+           +--------------------------+
 ```
 
 - **implementing**: the worker gets a fresh clone at the branch tip, the task,

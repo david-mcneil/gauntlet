@@ -7,6 +7,7 @@
             [gauntlet.db :as db]
             [gauntlet.lock :as lock]
             [gauntlet.defs :as defs]
+            [gauntlet.git :as git]
             [gauntlet.pipeline :as pipeline]
             [gauntlet.runtime.docker :as docker]
             [gauntlet.progress :as progress]
@@ -18,6 +19,10 @@
   "Usage: clojure -M:run <command>
 
   add <title> <spec-file>   queue a work item; spec-file may be - for stdin
+  review <title> <branch> [description-file]
+                            run a branch you wrote through the reviewers before its
+                            pull request; the worker fixes what they reject, on
+                            gauntlet/<id>, and nothing is merged
   run-next                  process the next work item
   run-all                   process items until the queue is empty or the budget stops it
   watch [poll-seconds]      keep processing, waiting for new items when the queue is empty
@@ -68,7 +73,9 @@
                   :auth        " (stopped: the credential was rejected; run bb login, then run-next)"
                   nil)
                 (when (:note result) (str " - " (:note result)))
-                (when (:sha result) (str " at " (subs (:sha result) 0 12))))))
+                (when (:sha result) (str " at " (subs (:sha result) 0 12)))
+                (when (= "approved" (:status result))
+                  (str " on " (:branch result) " (every reviewer approved; nothing was merged)")))))
 
 
 (defmulti command (fn [cmd & _] cmd))
@@ -77,6 +84,22 @@
   (let [spec (if (= "-" spec-file) (slurp *in*) (slurp spec-file))
         id   (db/add-item! (:ds env) {:title title :spec spec})]
     (println "queued item" id)))
+
+(defmethod command "review" [_ env title branch & [description-file]]
+  (let [repo (get-in env [:config :repo])]
+    (cond
+      (or (nil? title) (nil? branch))
+      (println "Usage: clojure -M:run review <title> <branch> [description-file]")
+
+      (nil? (git/rev-parse repo branch))
+      (println "No branch" branch "in" repo)
+
+      :else
+      (let [description (cond (nil? description-file) ""
+                              (= "-" description-file) (slurp *in*)
+                              :else (slurp description-file))
+            id (db/add-item! (:ds env) {:title title :spec description :kind "review" :branch branch})]
+        (println "queued review" id "of" branch)))))
 
 (defmethod command "run-next" [_ env]
   (take-over-queue! env)
@@ -132,11 +155,12 @@
 (defmethod command "requeue" [_ {:keys [ds]} id]
   (let [id   (parse-long id)
         item (db/item ds id)
-        to   (views/requeue-status (db/events ds id))]
-    (if-not (= "needs_human" (:status item))
-      (println "item" id "is" (:status item) "- only needs_human items can be requeued")
-      (do (db/update-item! ds id {:status to :round 1 :note nil})
-          (println "item" id "->" to)))))
+        to   (when item (views/requeue-target item (db/events ds id)))]
+    (cond
+      (nil? item) (println "no item" id)
+      (nil? to)   (println (views/requeue-refusal item))
+      :else       (do (db/update-item! ds id {:status to :round 1 :note nil})
+                      (println "item" id "->" to)))))
 
 (defmethod command "agents" [_ {:keys [config]}]
   (let [d (defs/load-defs (get-in config [:defs :repo]) (get-in config [:defs :ref]))]

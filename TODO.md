@@ -8,7 +8,11 @@ Read DESIGN.md first for purpose and principles.
   small Clojure test project. Eleven items merged, including one
   bootstrapped project setup and one item that went through seven worker
   passes.
-- 34 tests pass (`clojure -M:test`).
+- Review items (2026-12-11): `bb review` takes a branch a person wrote
+  through the gauntlet before its pull request. The reviewers check it first,
+  the worker fixes rejections on `gauntlet/<id>`, and nothing is merged.
+  Tested with the fake runtime only.
+- 42 tests pass (`clojure -M:test`).
 - agent-defs is still at its scaffold content: the architecture constraints
   (`app.domain` etc.), house style and comment rules are placeholders to be
   replaced with a project's real rules.

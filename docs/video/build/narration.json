@@ -1,15 +1,44 @@
 [
   {
     "id": "gauntlet",
-    "lead": 4.2,
+    "lead": 3.8,
     "parts": [
-      {"text": "When you work with a coding agent, you are usually part of its loop. The agent makes a change. You read it and say what is wrong, and it tries again. Each round waits until you have time to look, so the amount of work that gets done depends on your attention."},
-      {"gap": 2.6, "text": "Gauntlet takes the person out of each round. A worker agent writes the change from a spec, which is a short description of what should be true when the work is done. Reviewer agents then check it. Each one judges a single concern, such as comments or tests, against numbered rules. A blocking finding goes back to the worker, and it tries again. In one test run, a change went around this loop seven times in under an hour with no one watching. Each approval is recorded against the exact commit it checked. The person writes the spec and looks at any item that reaches the round limit."},
-      {"gap": 1.6, "text": "On most teams, each developer talks to their own agents. Each keeps their own prompts, and nobody else sees them. The team has no shared record of what it tells its agents."},
-      {"gap": 1.4, "text": "In Gauntlet, the instructions for every agent live in one repository that the whole team edits. Agreeing on those rules is useful even without agents. When a reviewer rejects something the team considers fine, the team fixes the rule, and every later change benefits."},
-      {"gap": 1.4, "text": "Gauntlet is one step in the process. It takes a spec and returns a merged change. Deciding what to build and writing the specs happen before it, and stay with the team. A software factory is a system in which agents handle work from request to production, and it tries to automate all of these steps. Gauntlet runs on one repository, and you can start with a single reviewer."},
-      {"gap": 1.4, "text": "Gauntlet lets agents revise a change until it meets your team's written rules, so your time goes into the rules and the specs."}
+      {
+        "text": "When you work with a coding agent, you are usually part of its loop. The agent makes a change. You read it and say what is wrong, and it tries again. Each round waits until you have time to look, so the amount of work that gets done depends on your attention."
+      },
+      {
+        "gap": 2.2,
+        "text": "Gauntlet takes the person out of each round. A developer writes a change the way they do now, by hand or with their own agents, and sends the branch into Gauntlet with a short description of what it should do. Reviewer agents then check it. Each one judges a single concern, such as comments or tests, against the team's written rules. A blocking finding goes to a worker agent, which makes the fix, and the reviewers check again. In one test run, a change went around this loop seven times in under an hour with no one watching. Each approval is recorded against the exact commit it checked. The developer's branch is not changed. The result is a new branch that every reviewer has approved, ready for the pull request."
+      },
+      {
+        "gap": 1.2,
+        "text": "On most teams, each developer talks to their own agents. Each keeps their own prompts, and nobody else sees them. The team has no shared record of what it tells its agents."
+      },
+      {
+        "gap": 1.2,
+        "text": "In Gauntlet, the instructions for every agent live in one repository that the whole team edits. Agreeing on those rules is useful even without agents. When a reviewer rejects something the team considers fine, the team fixes the rule, and every later change benefits."
+      },
+      {
+        "gap": 1.2,
+        "text": "Teams also share instructions as skills. A skill is a set of instructions that an agent loads when it judges them relevant. The agent decides, so it can leave one out. A reviewer in Gauntlet is a step in the loop. Every change passes through it before it is approved, so the agent writing the code cannot go around it."
+      },
+      {
+        "gap": 1.2,
+        "text": "Gauntlet records every run, verdict and finding, with the rule behind each rejection. An agent can read that record to see where the loop spends its rounds, such as one rule rejecting the same change again and again. It can then suggest a change to that rule or to a prompt, for the team to review."
+      },
+      {
+        "gap": 1.2,
+        "text": "Gauntlet is one step in the process. Deciding what to build and writing the first version happen before it, with the tools the team already uses. A software factory is a system in which agents handle work from request to production, and it tries to automate all of these steps. Gauntlet is a small program that runs on your own machine. It works on one git repository at a time, using git, Docker and a local database file, so there is no service to set up. You can start with a single reviewer."
+      },
+      {
+        "gap": 1.2,
+        "text": "By the time a pull request reaches a person, it has already passed the gauntlet. The person reviewing it can spend their time on what only a person can judge, and less of the work waits on human code review. The people on the team decide the architecture and describe the qualities the code needs, and the agents check every change against those descriptions."
+      },
+      {
+        "gap": 1.2,
+        "text": "Gauntlet lets agents revise a change until it meets your team's written rules."
+      }
     ],
-    "tail": 4.5
+    "tail": 3.6
   }
 ]

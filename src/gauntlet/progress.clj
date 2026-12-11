@@ -31,6 +31,10 @@
             "starting"
             (str "resuming (" (:status e) ", round " (:round e) ")")))]
 
+    :review-started
+    [(str "  reviewing branch " (:branch e) ": " (short-sha (:base e)) ".." (short-sha (:head e))
+          " (fixes go on a new branch; nothing is merged)")]
+
     :round-started
     [(str "  round " (:round e)
           (when (:rejected-by e)

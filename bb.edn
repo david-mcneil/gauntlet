@@ -15,6 +15,9 @@
   add         {:doc  "Queue a work item: bb add <title> <spec-file>  (- reads stdin)"
                :requires ([tools.queue :as queue])
                :task (queue/add *command-line-args*)}
+  review      {:doc  "Run a branch you wrote through the reviewers before its pull request; the worker fixes what they reject: bb review <title> <branch> [description-file]"
+               :requires ([tools.queue :as queue])
+               :task (queue/review *command-line-args*)}
   requeue     {:doc  "Return a needs_human item to the step it failed in: bb requeue <id>"
                :requires ([tools.queue :as queue])
                :task (queue/requeue *command-line-args*)}

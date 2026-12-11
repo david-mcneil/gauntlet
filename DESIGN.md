@@ -115,7 +115,10 @@ docker/agent/Dockerfile          agent image: Node, Claude Code, JDK, Clojure CL
 
 Item statuses: `queued → implementing → reviewing → merged`, with
 `reviewing → implementing` on rejection and `needs_human` for anything a
-person must look at. Tables: `work_items`, `events`, `runs`, `verdicts`,
+person must look at. A review item (`kind` = `review`) starts from a
+branch a person wrote: `queued → reviewing`, then the same loop with the
+worker, ending at `approved` with `gauntlet/<id>` at the approved commit; it
+is never merged. Tables: `work_items`, `events`, `runs`, `verdicts`,
 `findings`.
 
 Container contract (also in agent-defs/README.md): `/work` checkout, `/task`
@@ -128,6 +131,14 @@ Container contract (also in agent-defs/README.md): `/work` checkout, `/task`
   per agent: one history, and per-agent versions still come from tree SHAs.
   Keeping it out of the project repo means a worker cannot edit a reviewer's
   prompt on its branch.
+- **Review items for work people write.** The reviewers judge a range of
+  commits against a description, whoever wrote them, so a branch a developer
+  wrote can go through the gauntlet before its pull request. Rejections go to
+  the worker, as for any item, so the loop does the fixing rather than the
+  developer. This lets a team adopt the shared rules without changing how it
+  writes code. The orchestrator never writes to the developer's branch: it
+  records the tip when the item starts, and the worker's commits go on
+  `gauntlet/<id>`.
 - **Fresh clone per run instead of git worktrees.** A worktree needs the main
   repo's `.git`, which would let an agent change other refs, including main.
 - **Subscription auth drops `--bare`.** `--bare` accepts only an API key. Its

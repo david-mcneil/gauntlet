@@ -336,6 +336,8 @@
       :else
       (str "Queue a work item:\n"
            "  echo \"Describe the change\" | bb add \"Title\" -\n"
+           "or a review of a branch you wrote:\n"
+           "  echo \"What it does\" | bb review \"Title\" <branch> -\n"
            "then:\n  clojure -M:run run-next"))))
 
 (defn- queue-section [{:keys [summary] :as state}]

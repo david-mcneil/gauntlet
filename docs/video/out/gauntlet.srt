@@ -1,160 +1,266 @@
 1
-00:00:04,200 --> 00:00:08,000
+00:00:03,800 --> 00:00:07,600
 When you work with a coding agent,
 you are usually part of its loop.
 
 2
-00:00:08,080 --> 00:00:09,740
+00:00:07,680 --> 00:00:09,340
 The agent makes a change.
 
 3
-00:00:09,820 --> 00:00:13,060
+00:00:09,420 --> 00:00:12,660
 You read it and say what is wrong,
 and it tries again.
 
 4
-00:00:13,140 --> 00:00:15,540
+00:00:12,740 --> 00:00:15,140
 Each round waits
 until you have time to look,
 
 5
-00:00:15,620 --> 00:00:19,520
+00:00:15,220 --> 00:00:19,120
 so the amount of work
 that gets done depends on your attention.
 
 6
-00:00:21,434 --> 00:00:24,214
+00:00:20,634 --> 00:00:23,334
 Gauntlet takes the person
 out of each round.
 
 7
-00:00:24,294 --> 00:00:26,914
-A worker agent writes
-the change from a spec,
+00:00:23,414 --> 00:00:25,894
+A developer writes a change
+the way they do now,
 
 8
-00:00:26,994 --> 00:00:29,154
-which is a short description
-of what should be true
+00:00:25,974 --> 00:00:29,534
+by hand or with their own agents,
+and sends the branch into Gauntlet
 
 9
-00:00:29,234 --> 00:00:30,954
-when the work is done.
+00:00:29,614 --> 00:00:32,494
+with a short description
+of what it should do.
 
 10
-00:00:31,034 --> 00:00:32,894
+00:00:32,574 --> 00:00:34,334
 Reviewer agents then check it.
 
 11
-00:00:32,974 --> 00:00:35,074
+00:00:34,414 --> 00:00:38,094
 Each one judges a single concern,
+such as comments or tests,
 
 12
-00:00:35,154 --> 00:00:38,434
-such as comments or tests,
-against numbered rules.
+00:00:38,174 --> 00:00:40,074
+against the team's written rules.
 
 13
-00:00:38,514 --> 00:00:42,534
-A blocking finding goes back
-to the worker, and it tries again.
+00:00:40,154 --> 00:00:42,654
+A blocking finding goes to a worker agent,
 
 14
-00:00:42,614 --> 00:00:43,834
-In one test run,
+00:00:42,734 --> 00:00:45,794
+which makes the fix,
+and the reviewers check again.
 
 15
-00:00:43,914 --> 00:00:48,074
+00:00:45,874 --> 00:00:47,114
+In one test run,
+
+16
+00:00:47,194 --> 00:00:51,954
 a change went around this loop seven times
 in under an hour with no one watching.
 
-16
-00:00:48,154 --> 00:00:52,634
+17
+00:00:52,034 --> 00:00:55,554
 Each approval is recorded against
 the exact commit it checked.
 
-17
-00:00:52,714 --> 00:00:57,734
-The person writes the spec and looks
-at any item that reaches the round limit.
-
 18
-00:00:58,615 --> 00:01:02,495
+00:00:55,634 --> 00:00:58,014
+The developer's branch is not changed.
+
+19
+00:00:58,094 --> 00:01:01,354
+The result is a new branch
+that every reviewer has approved,
+
+20
+00:01:01,434 --> 00:01:03,614
+ready for the pull request.
+
+21
+00:01:04,122 --> 00:01:08,002
 On most teams,
 each developer talks to their own agents.
 
-19
-00:01:02,575 --> 00:01:05,915
+22
+00:01:08,082 --> 00:01:11,422
 Each keeps their own prompts,
 and nobody else sees them.
 
-20
-00:01:05,995 --> 00:01:09,715
+23
+00:01:11,502 --> 00:01:15,222
 The team has no shared record
 of what it tells its agents.
 
-21
-00:01:10,413 --> 00:01:14,353
+24
+00:01:15,720 --> 00:01:19,660
 In Gauntlet, the instructions
 for every agent live in one repository
 
-22
-00:01:14,433 --> 00:01:16,793
+25
+00:01:19,740 --> 00:01:22,100
 that the whole team edits.
 
-23
-00:01:16,873 --> 00:01:20,373
+26
+00:01:22,180 --> 00:01:25,680
 Agreeing on those rules
 is useful even without agents.
 
-24
-00:01:20,453 --> 00:01:25,273
+27
+00:01:25,760 --> 00:01:30,580
 When a reviewer rejects something the team
 considers fine, the team fixes the rule,
 
-25
-00:01:25,353 --> 00:01:27,953
+28
+00:01:30,660 --> 00:01:33,260
 and every later change benefits.
 
-26
-00:01:28,763 --> 00:01:31,203
-Gauntlet is one step in the process.
-
-27
-00:01:31,283 --> 00:01:34,263
-It takes a spec
-and returns a merged change.
-
-28
-00:01:34,343 --> 00:01:37,523
-Deciding what to build
-and writing the specs happen before it,
-
 29
-00:01:37,603 --> 00:01:39,203
-and stay with the team.
+00:01:33,870 --> 00:01:36,890
+Teams also share instructions as skills.
 
 30
-00:01:39,283 --> 00:01:42,523
+00:01:36,970 --> 00:01:38,470
+A skill is a set of instructions
+
+31
+00:01:38,550 --> 00:01:41,710
+that an agent loads
+when it judges them relevant.
+
+32
+00:01:41,790 --> 00:01:44,810
+The agent decides,
+so it can leave one out.
+
+33
+00:01:44,890 --> 00:01:47,690
+A reviewer in Gauntlet
+is a step in the loop.
+
+34
+00:01:47,770 --> 00:01:49,310
+Every change passes through it
+
+35
+00:01:49,390 --> 00:01:54,230
+before it is approved, so the agent
+writing the code cannot go around it.
+
+36
+00:01:54,533 --> 00:01:57,793
+Gauntlet records every run,
+verdict and finding,
+
+37
+00:01:57,873 --> 00:02:00,433
+with the rule behind each rejection.
+
+38
+00:02:00,513 --> 00:02:04,273
+An agent can read that record to see
+where the loop spends its rounds,
+
+39
+00:02:04,353 --> 00:02:08,413
+such as one rule rejecting
+the same change again and again.
+
+40
+00:02:08,493 --> 00:02:13,993
+It can then suggest a change to that rule
+or to a prompt, for the team to review.
+
+41
+00:02:14,425 --> 00:02:17,105
+Gauntlet is one step in the process.
+
+42
+00:02:17,185 --> 00:02:20,845
+Deciding what to build and writing
+the first version happen before it,
+
+43
+00:02:20,925 --> 00:02:23,665
+with the tools the team already uses.
+
+44
+00:02:23,745 --> 00:02:27,005
 A software factory is a system
 in which agents handle work
 
-31
-00:01:42,603 --> 00:01:47,263
+45
+00:02:27,085 --> 00:02:31,585
 from request to production, and it
 tries to automate all of these steps.
 
-32
-00:01:47,343 --> 00:01:52,283
-Gauntlet runs on one repository,
-and you can start with a single reviewer.
+46
+00:02:31,665 --> 00:02:35,125
+Gauntlet is a small program
+that runs on your own machine.
 
-33
-00:01:52,945 --> 00:01:57,225
+47
+00:02:35,205 --> 00:02:38,985
+It works on one git repository at a time,
+using git,
+
+48
+00:02:39,065 --> 00:02:43,505
+Docker and a local database file,
+so there is no service to set up.
+
+49
+00:02:43,585 --> 00:02:46,145
+You can start with a single reviewer.
+
+50
+00:02:46,640 --> 00:02:49,200
+By the time a pull
+request reaches a person,
+
+51
+00:02:49,280 --> 00:02:51,560
+it has already passed the gauntlet.
+
+52
+00:02:51,640 --> 00:02:55,080
+The person reviewing it can spend
+their time on what only a person
+
+53
+00:02:55,160 --> 00:02:59,380
+can judge, and less of the work
+waits on human code review.
+
+54
+00:02:59,460 --> 00:03:01,620
+The people on the team
+decide the architecture
+
+55
+00:03:01,700 --> 00:03:04,400
+and describe the qualities the code needs,
+
+56
+00:03:04,480 --> 00:03:08,300
+and the agents check every change
+against those descriptions.
+
+57
+00:03:08,913 --> 00:03:13,973
 Gauntlet lets agents revise a change
-until it meets your team's written rules,
-
-34
-00:01:57,305 --> 00:02:00,805
-so your time goes into the rules
-and the specs.
+until it meets your team's written rules.

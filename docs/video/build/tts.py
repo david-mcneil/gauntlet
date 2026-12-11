@@ -33,6 +33,7 @@ FIXES = [
     ("dʒˌɪəɡɹˈæfɪk", "dʒˌiːəɡɹˈæfɪk"),               # geographic: "jee-uh-GRAF-ik"
     ("ɐ ɹᵻstˈɑːɹt", "ɐ ɹˈiːstˌɑːɹt"),                # "a restart": the noun, "REE-start"
     ("ɹᵻstˈɑːɹɾɪŋ", "ɹiːstˈɑːɹɾɪŋ"),                # "restarting": "ree-STAR-ting"
+    ("ɡˈɔːntlɪt ɹˈɛkɚdz", "ɡˈɔːntlɪt ɹᵻkˈɔːɹdz"),    # "Gauntlet records every run": the verb
 ]
 
 k = Kokoro(f"{MODELS}/kokoro-v1.0.onnx", f"{MODELS}/voices-v1.0.bin")

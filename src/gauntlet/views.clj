@@ -54,6 +54,16 @@
   (or (->> events (filter #(= "needs_human" (:to-status %))) last :from-status)
       "queued"))
 
+(defn requeue-target
+  "The status requeue moves an item to, or nil if it cannot be requeued: a
+  needs_human item returns to the step it failed in."
+  [item events]
+  (when (= "needs_human" (:status item))
+    (requeue-status events)))
+
+(defn requeue-refusal [item]
+  (str "item " (:id item) " is " (:status item) " - only needs_human items can be requeued"))
+
 ;; Trace: the path an item took through the agents.
 
 (defn- seconds-between [from to]
@@ -103,12 +113,16 @@
                          (assoc e :kind :requeued)
 
                          (= "merged" (:to-status e))
-                         (assoc e :kind :merged)))
+                         (assoc e :kind :merged)
+
+                         (= "approved" (:to-status e))
+                         (assoc e :kind :approved)))
                      events))
        (sort-by (juxt :at #(if (= :run (:kind %)) 0 1)))))
 
 (defn- passes
-  "Splits the timeline into passes; each worker run starts a new one."
+  "Splits the timeline into passes; each worker run starts a new one. A review
+  item's first pass has no worker run."
   [entries]
   (reduce (fn [ps e]
             (if (and (= :run (:kind e)) (= "implement" (:role e)))
@@ -144,7 +158,8 @@
                                               (str (:agent e) " " (paint c sym)))))
                   :needs-human (paint :yellow "⚠ needs you")
                   :requeued    (paint :yellow "↻ requeued")
-                  :merged      (paint :green "⇒ merged"))))
+                  :merged      (paint :green "⇒ merged")
+                  :approved    (paint :green "⇒ approved"))))
             pass))
           (when (rejected-back? pass verdict-of) (paint :yellow "  ↺"))))
    ps))
@@ -163,11 +178,13 @@
         last-at    (or (:ended-at (last runs)) (:updated-at item))
         workers    (count (filter #(= "implement" (:role %)) runs))
         ps         (passes entries)
-        status-c   (case (:status item) "merged" :green "needs_human" :yellow :cyan)]
+        review?    (= "review" (:kind item))
+        status-c   (case (:status item) ("merged" "approved") :green "needs_human" :yellow :cyan)]
     (concat
      [(str (paint :bold (str "#" (:id item) " " (:title item))) "   "
            (paint status-c (:status item))
-           (when (:merged-sha item) (str " at " (sha7 (:merged-sha item)))))
+           (when (:merged-sha item) (str " at " (sha7 (:merged-sha item))))
+           (when review? (paint :dim (str "   review of " (:branch item)))))
       (paint :dim (str workers " worker run(s), " (- (count runs) workers) " review(s)"
                        (when (pos? total-cost) (str ", " (cost total-cost)))
                        ", " (duration (seconds-between first-at last-at))
@@ -220,7 +237,11 @@
                 [(paint :yellow (str "  ↻ requeued to " (:to-status e)))]
 
                 :merged
-                [(paint :green (str "  ⇒ merged into main at " (sha7 (:merged-sha item))))]))
+                [(paint :green (str "  ⇒ merged into main at " (sha7 (:merged-sha item))))]
+
+                :approved
+                [(paint :green (str "  ⇒ every reviewer approved " (sha7 (:head-sha item))
+                                    ", now at gauntlet/" (:id item) "; nothing was merged"))]))
             pass)
            (let [v (verdict-of last-run)]
              (when (rejected-back? pass verdict-of)

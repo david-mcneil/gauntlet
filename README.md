@@ -17,9 +17,8 @@ can skip; a record of every check that agents can learn from; where gauntlet
 fits in the process; and how people's time moves to the architecture and the
 qualities the code needs, because a pull request reaches them only after it
 has passed the gauntlet. The file is
-[docs/video/out/gauntlet.mp4](docs/video/out/gauntlet.mp4).
-
-https://github.com/user-attachments/assets/879c73fa-d2d0-440c-a444-ada1f6a902ae
+[docs/video/out/gauntlet.mp4](https://github.com/user-attachments/assets/bf7a851e-8d0f-4156-80f7-ddf2f6b02fac
+).
 
 ![Pipeline: a queued item goes to the worker, then through the reviewers in order, then to main. A rejection sends the blocking findings back to the worker.](docs/pipeline.svg)
 

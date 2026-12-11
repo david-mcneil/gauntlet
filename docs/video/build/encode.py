@@ -39,10 +39,10 @@ def encode_video():
     out = av.open(out_path, "w", options={"movflags": "+faststart"})
     vs = out.add_stream("libx264", rate=fps)
     vs.width, vs.height, vs.pix_fmt = 1920, 1080, "yuv420p"
-    vs.options = {"crf": os.environ.get("CRF", "20"), "preset": "slow", "tune": "animation",
+    vs.options = {"crf": os.environ.get("CRF", "20"), "preset": "veryslow", "tune": "animation",
                   "x264-params": "colorprim=bt709:transfer=bt709:colormatrix=bt709:range=tv"}
-    as_ = out.add_stream("aac", rate=SR, layout="stereo")
-    as_.bit_rate = 192000
+    as_ = out.add_stream("aac", rate=SR, layout="mono")  # one voice: mono at 96 kbps loses nothing audible
+    as_.bit_rate = 96000
     for i, name in enumerate(frames):
         with av.open(os.path.join(fdir, name)) as img:
             rgb = next(img.decode(video=0)).to_ndarray(format="rgb24")
@@ -55,7 +55,7 @@ def encode_video():
         out.mux(pk)
     CH = 1024
     for i in range(0, stereo.shape[1], CH):
-        af = av.AudioFrame.from_ndarray(np.ascontiguousarray(stereo[:, i:i + CH]), format="fltp", layout="stereo")
+        af = av.AudioFrame.from_ndarray(np.ascontiguousarray(stereo[:1, i:i + CH]), format="fltp", layout="mono")
         af.sample_rate, af.pts, af.time_base = SR, i, Fraction(1, SR)
         for pk in as_.encode(af):
             out.mux(pk)

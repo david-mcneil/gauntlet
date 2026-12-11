@@ -1,0 +1,10 @@
+{
+  "name": "gauntlet-video-build",
+  "private": true,
+  "description": "Draws the Gauntlet explainer video frame by frame with headless Chrome (build/render.cjs). yauzl lets puppeteer unpack the browser where there's no unzip.",
+  "license": "MIT",
+  "dependencies": {
+    "puppeteer": "25.16.0",
+    "yauzl": "3.4.0"
+  }
+}

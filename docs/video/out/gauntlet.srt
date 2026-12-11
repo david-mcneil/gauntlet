@@ -1,0 +1,160 @@
+1
+00:00:04,200 --> 00:00:08,000
+When you work with a coding agent,
+you are usually part of its loop.
+
+2
+00:00:08,080 --> 00:00:09,740
+The agent makes a change.
+
+3
+00:00:09,820 --> 00:00:13,060
+You read it and say what is wrong,
+and it tries again.
+
+4
+00:00:13,140 --> 00:00:15,540
+Each round waits
+until you have time to look,
+
+5
+00:00:15,620 --> 00:00:19,520
+so the amount of work
+that gets done depends on your attention.
+
+6
+00:00:21,434 --> 00:00:24,214
+Gauntlet takes the person
+out of each round.
+
+7
+00:00:24,294 --> 00:00:26,914
+A worker agent writes
+the change from a spec,
+
+8
+00:00:26,994 --> 00:00:29,154
+which is a short description
+of what should be true
+
+9
+00:00:29,234 --> 00:00:30,954
+when the work is done.
+
+10
+00:00:31,034 --> 00:00:32,894
+Reviewer agents then check it.
+
+11
+00:00:32,974 --> 00:00:35,074
+Each one judges a single concern,
+
+12
+00:00:35,154 --> 00:00:38,434
+such as comments or tests,
+against numbered rules.
+
+13
+00:00:38,514 --> 00:00:42,534
+A blocking finding goes back
+to the worker, and it tries again.
+
+14
+00:00:42,614 --> 00:00:43,834
+In one test run,
+
+15
+00:00:43,914 --> 00:00:48,074
+a change went around this loop seven times
+in under an hour with no one watching.
+
+16
+00:00:48,154 --> 00:00:52,634
+Each approval is recorded against
+the exact commit it checked.
+
+17
+00:00:52,714 --> 00:00:57,734
+The person writes the spec and looks
+at any item that reaches the round limit.
+
+18
+00:00:58,615 --> 00:01:02,495
+On most teams,
+each developer talks to their own agents.
+
+19
+00:01:02,575 --> 00:01:05,915
+Each keeps their own prompts,
+and nobody else sees them.
+
+20
+00:01:05,995 --> 00:01:09,715
+The team has no shared record
+of what it tells its agents.
+
+21
+00:01:10,413 --> 00:01:14,353
+In Gauntlet, the instructions
+for every agent live in one repository
+
+22
+00:01:14,433 --> 00:01:16,793
+that the whole team edits.
+
+23
+00:01:16,873 --> 00:01:20,373
+Agreeing on those rules
+is useful even without agents.
+
+24
+00:01:20,453 --> 00:01:25,273
+When a reviewer rejects something the team
+considers fine, the team fixes the rule,
+
+25
+00:01:25,353 --> 00:01:27,953
+and every later change benefits.
+
+26
+00:01:28,763 --> 00:01:31,203
+Gauntlet is one step in the process.
+
+27
+00:01:31,283 --> 00:01:34,263
+It takes a spec
+and returns a merged change.
+
+28
+00:01:34,343 --> 00:01:37,523
+Deciding what to build
+and writing the specs happen before it,
+
+29
+00:01:37,603 --> 00:01:39,203
+and stay with the team.
+
+30
+00:01:39,283 --> 00:01:42,523
+A software factory is a system
+in which agents handle work
+
+31
+00:01:42,603 --> 00:01:47,263
+from request to production, and it
+tries to automate all of these steps.
+
+32
+00:01:47,343 --> 00:01:52,283
+Gauntlet runs on one repository,
+and you can start with a single reviewer.
+
+33
+00:01:52,945 --> 00:01:57,225
+Gauntlet lets agents revise a change
+until it meets your team's written rules,
+
+34
+00:01:57,305 --> 00:02:00,805
+so your time goes into the rules
+and the specs.

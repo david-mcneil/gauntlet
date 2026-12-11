@@ -1,0 +1,15 @@
+[
+  {
+    "id": "gauntlet",
+    "lead": 4.2,
+    "parts": [
+      {"text": "When you work with a coding agent, you are usually part of its loop. The agent makes a change. You read it and say what is wrong, and it tries again. Each round waits until you have time to look, so the amount of work that gets done depends on your attention."},
+      {"gap": 2.6, "text": "Gauntlet takes the person out of each round. A worker agent writes the change from a spec, which is a short description of what should be true when the work is done. Reviewer agents then check it. Each one judges a single concern, such as comments or tests, against numbered rules. A blocking finding goes back to the worker, and it tries again. In one test run, a change went around this loop seven times in under an hour with no one watching. Each approval is recorded against the exact commit it checked. The person writes the spec and looks at any item that reaches the round limit."},
+      {"gap": 1.6, "text": "On most teams, each developer talks to their own agents. Each keeps their own prompts, and nobody else sees them. The team has no shared record of what it tells its agents."},
+      {"gap": 1.4, "text": "In Gauntlet, the instructions for every agent live in one repository that the whole team edits. Agreeing on those rules is useful even without agents. When a reviewer rejects something the team considers fine, the team fixes the rule, and every later change benefits."},
+      {"gap": 1.4, "text": "Gauntlet is one step in the process. It takes a spec and returns a merged change. Deciding what to build and writing the specs happen before it, and stay with the team. A software factory is a system in which agents handle work from request to production, and it tries to automate all of these steps. Gauntlet runs on one repository, and you can start with a single reviewer."},
+      {"gap": 1.4, "text": "Gauntlet lets agents revise a change until it meets your team's written rules, so your time goes into the rules and the specs."}
+    ],
+    "tail": 4.5
+  }
+]

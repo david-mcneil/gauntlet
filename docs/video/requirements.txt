@@ -1,0 +1,12 @@
+# The Python tools for the build, at the versions the video was made with (Python 3.11).
+# setup.sh installs them into .tools/venv. The voice and its phonemes depend on kokoro-onnx, espeakng-loader,
+# phonemizer and onnxruntime, so changing those can change how a clip sounds (see FIXES in build/tts.py).
+kokoro-onnx==0.6.1
+espeakng-loader==0.2.4
+phonemizer==3.4.0
+onnxruntime==1.31.0
+faster-whisper==1.2.1
+ctranslate2==4.8.3
+av==18.1.0
+numpy==2.4.6
+soundfile==0.14.0

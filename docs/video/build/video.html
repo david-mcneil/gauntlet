@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<!--
+  The Gauntlet explainer. Nothing animates by itself: window.render(t) draws the frame at time t (seconds), so
+  render.cjs can step through frames deterministically. render.cjs injects window.CLIP = { id, parts, words, voEnd,
+  total } before the first frame. Animation beats are keyed to narration words with cue("phrase"), so changing the
+  narration re-times them.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Inter; font-weight: 400; src: url(../.tools/fonts/root/usr/share/fonts/opentype/inter/Inter-Regular.otf); }
+@font-face { font-family: Inter; font-weight: 500; src: url(../.tools/fonts/root/usr/share/fonts/opentype/inter/Inter-Medium.otf); }
+@font-face { font-family: Inter; font-weight: 600; src: url(../.tools/fonts/root/usr/share/fonts/opentype/inter/Inter-SemiBold.otf); }
+@font-face { font-family: Inter; font-weight: 700; src: url(../.tools/fonts/root/usr/share/fonts/opentype/inter/Inter-Bold.otf); }
+@font-face { font-family: Inter; font-weight: 800; src: url(../.tools/fonts/root/usr/share/fonts/opentype/inter/InterDisplay-ExtraBold.otf); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 500; src: url(../.tools/fonts/root/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Medium.ttf); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 700; src: url(../.tools/fonts/root/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf); }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #fff; }
+body { font-family: Inter, sans-serif; color: #1f2328; }
+svg text { font-family: Inter, sans-serif; }
+#v { position: absolute; left: 0; top: 0; }
+#ov { position: absolute; inset: 0; }
+.abs { position: absolute; }
+.hdr { left: 64px; top: 88px; font-size: 40px; font-weight: 700; letter-spacing: -0.4px; white-space: nowrap; }
+.chip { left: 64px; top: 38px; font-size: 21px; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; padding: 5px 14px; border-radius: 8px; color: #fff; }
+.chip.problem { background: #cf222e; }
+.chip.solution { background: #1a7f37; }
+.cap { left: 0; right: 0; top: 952px; text-align: center; font-size: 31px; font-weight: 500; color: #1f2328; }
+.cap b { font-weight: 700; }
+.kicker { font-size: 28px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: #59636e; }
+.center { left: 0; right: 0; text-align: center; }
+</style>
+</head>
+<body>
+<svg id="v" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+<div id="ov"></div>
+<script>
+// ---------------------------------------------------------------- basics
+const C = {
+  ink: '#1f2328', muted: '#59636e', faint: '#8c959f', line: '#d0d7de', panel: '#f6f8fa',
+  blue: '#0969da', blueFill: '#ddf4ff', blueLine: '#54aeff',
+  green: '#1a7f37', greenOk: '#2da44e', greenFill: '#dafbe1',
+  grey: '#57606a', greyFill: '#eaeef2',
+  red: '#cf222e', redFill: '#ffebe9',
+  amber: '#d4a72c', amberDark: '#9a6700', amberFill: '#fff8c5',
+  purple: '#8250df', purpleFill: '#fbefff', orange: '#bc4c00', orangeFill: '#fff1e5',
+};
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const lerp = (a, b, p) => a + (b - a) * p;
+const ramp = (t, a, d = .5) => ease((t - a) / d);
+const f1 = (v) => (+v).toFixed(1);
+const win = (t, a, b, d = .4) => Math.min(ramp(t, a, d), 1 - ramp(t, b, d));
+const op = (a) => clamp(a).toFixed(2);
+
+const norm = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, '');
+function cue(phrase, nth = 1) {
+  const want = phrase.split(/\s+/).map(norm);
+  const W = window.CLIP.words;
+  let found = 0;
+  for (let i = 0; i + want.length <= W.length; i++) {
+    if (want.every((w, j) => norm(W[i + j][0]) === w) && ++found === nth) return W[i][1];
+  }
+  throw new Error(`cue not found: "${phrase}" #${nth}`);
+}
+
+const el = (cls, style, html, a = 1) => a < .01 ? '' : `<div class="abs ${cls}" style="opacity:${a.toFixed(3)};${style}">${html}</div>`;
+const txt = (x, y, s, o = {}) => `<text x="${f1(x)}" y="${f1(y)}" font-size="${o.size || 22}" font-weight="${o.weight || 600}" fill="${o.fill || C.ink}" text-anchor="${o.anchor || 'middle'}"${o.a != null ? ` opacity="${op(o.a)}"` : ''}${o.mono ? ` font-family="JetBrains Mono"` : ''}>${s}</text>`;
+const g = (a, inner, tr = '') => a < .02 ? '' : `<g opacity="${op(a)}"${tr ? ` transform="${tr}"` : ''}>${inner}</g>`;
+
+// ---------------------------------------------------------------- shapes
+function person(x, y, a = 1, color = C.grey, sc = 1) {
+  return g(a, `<circle cx="${f1(x)}" cy="${f1(y - 26 * sc)}" r="${f1(17 * sc)}" fill="${color}"/>` +
+    `<path d="M${f1(x - 26 * sc)},${f1(y + 28 * sc)} v${f1(-11 * sc)} a${f1(26 * sc)},${f1(21 * sc)} 0 0 1 ${f1(52 * sc)},0 v${f1(11 * sc)} z" fill="${color}"/>`);
+}
+// an agent: a box with a small face of two eyes, so it reads as an actor
+function agentBox(x, y, w, h, label, a = 1, o = {}) {
+  const c = o.color || C.blue, fill = o.fill || C.blueFill;
+  const cx = x + w / 2, ey = y + h * .40;
+  return g(a, `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="${fill}" stroke="${c}" stroke-width="3.5"/>` +
+    `<rect x="${f1(cx - 34)}" y="${f1(ey - 20)}" width="68" height="40" rx="12" fill="#fff" stroke="${c}" stroke-width="3"/>` +
+    `<circle cx="${f1(cx - 13)}" cy="${f1(ey)}" r="5.5" fill="${c}"/><circle cx="${f1(cx + 13)}" cy="${f1(ey)}" r="5.5" fill="${c}"/>` +
+    (label ? txt(cx, y + h - 24, label, { size: o.size || 26, weight: 700, fill: c }) : ''));
+}
+function doc(x, y, w, h, a = 1, o = {}) {
+  const c = o.color || C.grey, fill = o.fill || '#fff', k = Math.min(22, w * .2);
+  let s = `<path d="M${x},${y} h${f1(w - k)} l${f1(k)},${f1(k)} v${f1(h - k)} h${f1(-w)} z" fill="${fill}" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>` +
+    `<path d="M${f1(x + w - k)},${y} v${f1(k)} h${f1(k)}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`;
+  const n = o.lines ?? Math.max(2, Math.floor((h - 30) / 18));
+  for (let i = 0; i < n; i++) {
+    const ly = y + (o.title ? 50 : 26) + i * 17;
+    if (ly > y + h - 12) break;
+    const lw = (w - 30) * (i % 3 === 2 ? .6 : .9);
+    s += `<line x1="${f1(x + 14)}" y1="${f1(ly)}" x2="${f1(x + 14 + lw)}" y2="${f1(ly)}" stroke="${c}" stroke-width="3" stroke-linecap="round" opacity=".55"/>`;
+  }
+  if (o.title) s += txt(x + 14, y + 32, o.title, { size: o.tsize || 22, weight: 700, fill: c, anchor: 'start' });
+  return g(a, s);
+}
+function check(x, y, a = 1, r = 18) {
+  return g(a, `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${C.greenOk}"/><path d="M${f1(x - r * .45)},${f1(y + r * .02)} l${f1(r * .3)},${f1(r * .32)} l${f1(r * .6)},${f1(-r * .6)}" fill="none" stroke="#fff" stroke-width="${f1(r * .22)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+}
+function cross(x, y, a = 1, r = 18) {
+  const d = r * .38;
+  return g(a, `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${C.red}"/><path d="M${f1(x - d)},${f1(y - d)} L${f1(x + d)},${f1(y + d)} M${f1(x + d)},${f1(y - d)} L${f1(x - d)},${f1(y + d)}" stroke="#fff" stroke-width="${f1(r * .22)}" stroke-linecap="round"/>`);
+}
+function clockIcon(x, y, r, frac, a = 1) {
+  const an = frac * 2 * Math.PI - Math.PI / 2;
+  return g(a, `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${C.grey}" stroke-width="3.5"/>` +
+    `<line x1="${x}" y1="${y}" x2="${f1(x + Math.cos(an) * r * .75)}" y2="${f1(y + Math.sin(an) * r * .75)}" stroke="${C.ink}" stroke-width="4" stroke-linecap="round"/>` +
+    `<circle cx="${x}" cy="${y}" r="4" fill="${C.ink}"/>`);
+}
+function hourglass(x, y, a = 1) {
+  return g(a, `<path d="M${x - 13},${y - 19} h26 M${x - 13},${y + 19} h26 M${x - 10},${y - 19} L${x + 10},${y + 19} M${x + 10},${y - 19} L${x - 10},${y + 19}" stroke="${C.grey}" stroke-width="3" stroke-linecap="round" fill="none"/>` +
+    `<path d="M${x - 6},${y - 13} h12 L${x},${y - 3} z M${x - 7},${y + 17} h14 L${x},${y + 8} z" fill="${C.amber}"/>`);
+}
+function lock(x, y, a = 1, c = C.grey) {
+  return g(a, `<path d="M${x - 9},${y - 4} v-8 a9,9 0 0 1 18,0 v8" fill="none" stroke="${c}" stroke-width="3.5"/>` +
+    `<rect x="${x - 14}" y="${y - 5}" width="28" height="22" rx="4" fill="${c}"/>`);
+}
+function commitDot(x, y, a = 1, color = C.blue, label = '', r = 15) {
+  return g(a, `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="#fff" stroke="${color}" stroke-width="5"/>` +
+    (label ? txt(x, y + r + 30, label, { size: 18, weight: 700, fill: color, mono: true }) : ''));
+}
+// a finding: a red slip with a rule id
+function slip(x, y, text, a = 1, sc = 1) {
+  const w = (text.length * 12.5 + 30) * sc, h = 38 * sc;
+  return g(a, `<rect x="${f1(x - w / 2)}" y="${f1(y - h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(8 * sc)}" fill="${C.red}"/>` +
+    txt(x, y + 7 * sc, text, { size: 20 * sc, weight: 700, fill: '#fff', mono: true }));
+}
+function chipBox(x, y, text, a = 1, kind = 'grey', w) {
+  const pal = { grey: [C.greyFill, C.grey], red: [C.redFill, C.red], green: [C.greenFill, C.green], blue: [C.blueFill, C.blue], amber: [C.amberFill, C.amberDark] }[kind];
+  w = w || text.length * 12.5 + 24;
+  return g(a, `<rect x="${f1(x - w / 2)}" y="${f1(y - 17)}" width="${f1(w)}" height="34" rx="8" fill="${pal[0]}" stroke="${pal[1]}" stroke-width="2.5"/>` +
+    txt(x, y + 7, text, { size: 19, weight: 700, fill: pal[1], mono: true }));
+}
+function gear(cx, cy, r, ang, c, a = 1) {
+  let d = '';
+  for (let k = 0; k < 8; k++) {
+    const an = ang + k * Math.PI / 4;
+    d += `<rect x="${f1(cx - r * .17)}" y="${f1(cy - r * 1.18)}" width="${f1(r * .34)}" height="${f1(r * .4)}" fill="${c}" transform="rotate(${f1(an * 180 / Math.PI)} ${f1(cx)} ${f1(cy)})"/>`;
+  }
+  return g(a, d + `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(r * .88)}" fill="${c}"/><circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(r * .35)}" fill="#fff"/>`);
+}
+// quadratic arc from p to q, bulging by h; returns the point at u
+const arc = (p, q, h, u) => {
+  const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2 + h, v = 1 - u;
+  return [v * v * p[0] + 2 * v * u * mx + u * u * q[0], v * v * p[1] + 2 * v * u * my + u * u * q[1]];
+};
+const arcPath = (p, q, h) => `M${p[0]},${p[1]} Q${(p[0] + q[0]) / 2},${(p[1] + q[1]) / 2 + h} ${q[0]},${q[1]}`;
+
+// ---------------------------------------------------------------- scene chrome: background, label, headline
+const BG = { white: [255, 255, 255], problem: [251, 237, 232], solution: [233, 245, 236] };
+function background(t, segs) {
+  let col = BG.white;
+  for (const [a, b, k] of segs) {
+    const w = win(t, a, b, .6);
+    if (w > 0) col = col.map((c, i) => Math.round(lerp(c, BG[k][i], w)));
+  }
+  document.body.style.background = `rgb(${col.join(',')})`;
+}
+function header(t, a, b, kind, text) {
+  const w = win(t, a, b, .4);
+  if (w < .01) return '';
+  return (kind ? el(`chip ${kind}`, '', kind === 'problem' ? 'Problem' : 'Solution', w) : '') + el('hdr', '', text, w);
+}
+const cap = (t, a, b, html) => el('cap', '', html, win(t, a, b, .3));
+
+// ---------------------------------------------------------------- times
+let T;
+function times() {
+  const W = window.CLIP;
+  return {
+    change: cue('The agent makes'), read: cue('You read it'), waits: cue('Each round waits'), attn: cue('attention'),
+    out: cue('Gauntlet takes'), worker: cue('A worker agent'), spec: cue('from a spec'), reviewers: cue('Reviewer agents'),
+    single: cue('a single concern'), comments: cue('comments or'), tests: cue('or tests'), rules: cue('numbered rules'),
+    blocking: cue('A blocking finding'), back: cue('goes back'), tries2: cue('tries again', 2), testrun: cue('In one test run'),
+    watching: cue('no one watching'), approval: cue('approval is recorded'), pspec: cue('The person writes'), looks: cue('looks at any'),
+    teams: cue('On most teams'), dev: cue('each developer'), keeps: cue('Each keeps'), nobody: cue('nobody else'), noshared: cue('no shared record'),
+    inG: cue('In Gauntlet'), live: cue('live in one'), edits: cue('team edits'), agreeing: cue('Agreeing'), rejects: cue('When a reviewer rejects'),
+    fixes: cue('fixes the rule'), later: cue('every later change'),
+    step: cue('is one step'), takes: cue('It takes a spec'), merged: cue('merged change'), deciding: cue('Deciding what'), stay: cue('stay with'),
+    factory: cue('A software factory'), automate: cue('automate all'), runs: cue('runs on one'), single2: cue('single reviewer'),
+    close: cue('lets agents revise'), voEnd: W.voEnd, end: W.total,
+  };
+}
+
+// ---------------------------------------------------------------- 1. title
+function title(t) {
+  const a = win(t, .3, 3.5, .6), b = win(t, .9, 3.5, .6);
+  return el('center', 'top:350px', `<div style="font-size:132px;font-weight:800;letter-spacing:-2.5px">Gauntlet</div>`, a) +
+    el('center', 'top:560px', `<div style="font-size:40px;color:${C.muted}">Agents check every change against your team’s written rules.</div>`, b);
+}
+
+// ---------------------------------------------------------------- 2. problem: you are the loop
+const P2 = { agent: [560, 400, 260, 190], you: [1330, 520], period: 3.4 };
+function youAreTheLoop(t) {
+  const a0 = T.change - 3.4, sa = win(t, a0, T.out - .5, .5);
+  if (sa < .01) return { svg: '', html: '' };
+  let s = '';
+  const [ax, ay, aw, ah] = P2.agent, [px, py] = P2.you;
+  const c0 = T.change, P = P2.period;
+  const k = t < c0 ? -1 : (t - c0) / P, n = Math.floor(k), ph = k - n;   // phase within a round
+  const waiting = k >= 0 && ph > .24 && ph < .78;
+  // waiting work piles up on the left, faster while nobody is free
+  const pileT = (i) => i < 12 ? a0 + .4 + i * 1.05 : 0;
+  let shown = 0;
+  for (let i = 0; i < 30; i++) {
+    const at = i < 12 ? a0 + .4 + i * 1.1 : T.attn - 1.2 + (i - 12) * .22;
+    const p = ramp(t, at, .3);
+    if (p < .02) continue;
+    shown++;
+    const col = i % 3, row = Math.floor(i / 3);
+    s += doc(118 + col * 78, 770 - row * 44 - (1 - p) * 30, 60, 38, p * .95, { lines: 1, color: C.grey });
+  }
+  s += txt(235, 850, 'waiting work', { size: 24, fill: C.muted, a: ramp(t, a0 + .4, .4) });
+  // the agent and the person
+  s += agentBox(ax, ay, aw, ah, 'agent', ramp(t, a0, .5) * (waiting ? .45 : 1));
+  s += hourglass(ax + aw / 2, ay - 40, waiting ? win(t, c0 + (n + .26) * P, c0 + (n + .76) * P, .2) : 0);
+  s += person(px, py, ramp(t, a0 + .3, .5), C.grey, 1.7);
+  s += txt(px, py + 92, 'you', { size: 28, fill: C.muted, a: ramp(t, a0 + .3, .5) });
+  // the change goes over the top to the person, the feedback comes back underneath
+  const A = [ax + aw + 10, ay + 60], B = [px - 70, py - 40], B2 = [px - 70, py + 30], A2 = [ax + aw + 10, ay + ah - 50];
+  s += `<path d="${arcPath(A, B, -110)}" fill="none" stroke="${C.line}" stroke-width="3" stroke-dasharray="8 8" opacity="${op(ramp(t, c0 - .5, .5))}"/>`;
+  s += `<path d="${arcPath(B2, A2, 110)}" fill="none" stroke="${C.line}" stroke-width="3" stroke-dasharray="8 8" opacity="${op(ramp(t, c0 - .5, .5))}"/>`;
+  if (k >= 0) {
+    if (ph < .24) { const [x, y] = arc(A, B, -110, ease(ph / .24)); s += doc(x - 26, y - 32, 52, 64, 1, { color: C.blue, lines: 3 }); }
+    else if (ph < .78) {
+      s += doc(px - 150, py - 70, 52, 64, 1, { color: C.blue, lines: 3 });
+      s += clockIcon(px, py - 140, 34, (ph - .24) / .54 * 1.0, win(t, c0 + (n + .24) * P, c0 + (n + .78) * P, .15));
+    } else if (ph < .96) { const [x, y] = arc(B2, A2, 110, ease((ph - .78) / .18)); s += slip(x, y, 'fix this', 1, .9); }
+    s += txt(ax + aw / 2, ay + ah + 46, `round ${n + 1}`, { size: 26, fill: C.muted, a: ramp(t, c0, .4) });
+  }
+  const h = header(t, a0 + .2, T.out - .5, 'problem', 'Every round waits for a person');
+  return { svg: g(sa, s), html: h };
+}
+
+// ---------------------------------------------------------------- 3. the loop
+const GN = ['comments', 'language', 'architecture', 'factoring', 'tests'];
+const GR = [['C1', 'C3'], ['L1', 'L2'], ['A1', 'A4'], ['F1', 'F2'], ['T1', 'T2']];
+const L = { spec: [96, 420, 120, 150], worker: [290, 400, 230, 190], gx: 640, gstep: 168, gw: 140, gy: 395, gh: 200, lane: 548, main: [1528, 1850] };
+const gcx = (k) => L.gx + k * L.gstep + L.gw / 2;
+// the rounds: each is [start, gate it fails at (or 5 for none), seconds to travel]
+function rounds() {
+  const r = [[T.reviewers + .5, 4, T.tests + 1.3 - (T.reviewers + .5)]];
+  const s0 = T.tries2 + .3, fails = [4, 4, 3, 4, 4], d = (T.watching - .6 - s0) / 6;
+  fails.forEach((f, i) => r.push([s0 + i * d, f, d * .62]));
+  r.push([s0 + 5 * d, 5, d * 1.05]);
+  return r;
+}
+function theLoop(t) {
+  const a0 = T.out - .5, a1 = T.teams - .7, sa = win(t, a0, a1, .5);
+  if (sa < .01) return { svg: '', html: '' };
+  let s = '';
+  const [sx, sy, sw, sh] = L.spec, [wx, wy, ww, wh] = L.worker;
+  // spec and worker
+  s += doc(sx, sy, sw, sh, ramp(t, T.worker - .2, .5), { color: C.amberDark, fill: C.amberFill, title: 'spec', lines: 5 });
+  s += agentBox(wx, wy, ww, wh, 'worker', ramp(t, T.worker, .5));
+  s += `<path d="M${sx + sw + 8},${L.lane - 50} H${wx - 8}" stroke="${C.amberDark}" stroke-width="4" marker-end="url(#ah)" opacity="${op(ramp(t, T.spec, .4))}"/>`;
+  // reviewers
+  const R = rounds();
+  const cur = R.reduce((acc, r, i) => (t >= r[0] ? i : acc), -1);
+  const last = R.length - 1;
+  for (let k = 0; k < 5; k++) {
+    const x = L.gx + k * L.gstep, ap = ramp(t, T.reviewers + k * .12, .4);
+    const hl = Math.max(k === 0 ? win(t, T.comments, T.comments + 1.4, .2) : 0, k === 4 ? win(t, T.tests, T.tests + 1.4, .2) : 0);
+    s += g(ap, `<rect x="${x}" y="${L.gy}" width="${L.gw}" height="${L.gh}" rx="14" fill="#fff" stroke="${hl > .1 ? C.blue : C.grey}" stroke-width="${3 + hl * 2}"/>` +
+      `<rect x="${x}" y="${L.gy}" width="14" height="${L.gh}" rx="6" fill="${C.grey}"/><rect x="${x + L.gw - 14}" y="${L.gy}" width="14" height="${L.gh}" rx="6" fill="${C.grey}"/>` +
+      txt(x + L.gw / 2, L.gy - 18, GN[k], { size: 22, weight: 700, fill: hl > .1 ? C.blue : C.ink }));
+    s += GR[k].map((id, j) => chipBox(x + L.gw / 2 + (j ? 33 : -33), L.gy + L.gh + 34, id, ramp(t, T.rules + k * .1, .3), 'grey', 58)).join('');
+    // the mark for the current round
+    if (cur >= 0) {
+      const [r0, f, d] = R[cur], arriveK = r0 + d * (k + .6) / (Math.min(f, 4) + 1.0);
+      if (k < f) s += check(x + L.gw / 2, L.gy + 66, ramp(t, arriveK, .15) * ap);
+      else if (k === f) s += cross(x + L.gw / 2, L.gy + 66, (cur === 0 ? ramp(t, T.blocking - .1, .2) : ramp(t, r0 + d * .98, .1)) * ap);
+    }
+  }
+  s += `<line x1="${wx + ww}" y1="${L.lane}" x2="${L.main[0]}" y2="${L.lane}" stroke="${C.line}" stroke-width="3" opacity="${op(ramp(t, T.reviewers, .4))}"/>`;
+  // main: a line of earlier commits
+  const ma = ramp(t, T.reviewers + .6, .5);
+  s += g(ma, `<line x1="${L.main[0]}" y1="${L.lane}" x2="${L.main[1]}" y2="${L.lane}" stroke="${C.green}" stroke-width="6" stroke-linecap="round"/>` +
+    [0, 1, 2].map((i) => `<circle cx="${L.main[0] + 30 + i * 60}" cy="${L.lane}" r="12" fill="${C.green}"/>`).join('') +
+    txt(L.main[0] + 90, L.lane + 60, 'main', { size: 26, weight: 700, fill: C.green }));
+  // the commit under review travels the lane; a rejection sends a slip back over the top
+  const SHAS = ['bc0df27', '4e1a9c0', '91f3d2b', 'c07ae5f', '5b2d8e4', 'e8c41f6', '7f3a2c1'];
+  if (cur >= 0) {
+    const [r0, f, d] = R[cur];
+    const endX = f === 5 ? L.main[0] + 210 : gcx(f);
+    const u = clamp((t - r0) / d);
+    const x = lerp(wx + ww - 20, endX, ease(u));
+    const bad = f < 5 && t > r0 + d * .98 && (cur > 0 || t > T.blocking - .1);
+    const gone = cur < last ? 1 - ramp(t, (cur === 0 ? T.back + 1.2 : r0 + d * 1.35), .2) : 1;
+    s += commitDot(x, L.lane, ramp(t, r0 - .2, .2) * gone, bad ? C.red : f === 5 && u >= 1 ? C.green : C.blue, cur === last && u >= 1 ? SHAS[cur] : '');
+    if (f < 5) {
+      const tS = cur === 0 ? T.back - .3 : r0 + d * 1.02, dS = cur === 0 ? 1.6 : .45;
+      const p = clamp((t - tS) / dS);
+      if (p > 0 && p < 1) {
+        const [qx, qy] = arc([gcx(f), L.gy - 40], [wx + ww / 2, wy - 30], -150, ease(p));
+        s += slip(qx, qy, cur === 0 ? 'blocking · T2' : `blocking · ${GR[f][1]}`, 1, cur === 0 ? 1 : .8);
+      }
+    }
+  }
+  // the round counter and the clock for the fast rounds
+  if (cur >= 0) s += txt(wx + ww / 2, wy - 18, `round ${cur + 1}`, { size: 26, fill: C.muted, a: ramp(t, R[0][0], .3) * (1 - ramp(t, T.pspec - .2, .4)) });
+  const ca = win(t, T.testrun - .1, T.approval - .2, .3);
+  const mins = Math.round(51 * clamp((t - T.tries2) / (T.watching + .3 - T.tries2)));
+  s += clockIcon(1680, 230, 46, mins / 60, ca) + txt(1680, 318, `${mins} min`, { size: 30, weight: 700, a: ca });
+  // the record of approvals for the merged commit
+  const ra = win(t, T.approval - .1, T.pspec - .3, .4);
+  if (ra > .01) {
+    let r = `<rect x="1490" y="140" width="400" height="262" rx="16" fill="#fff" stroke="${C.green}" stroke-width="3"/>` +
+      txt(1512, 178, 'commit 7f3a2c1', { size: 22, weight: 700, anchor: 'start', fill: C.green, mono: true }) +
+      `<line x1="${L.main[0] + 210}" y1="${L.lane - 18}" x2="${L.main[0] + 210}" y2="404" stroke="${C.green}" stroke-width="3" stroke-dasharray="6 6"/>`;
+    GN.forEach((n, k) => {
+      const y = 216 + k * 38, p = ramp(t, T.approval + .2 + k * .18, .25);
+      r += check(1522, y - 6, p, 12) + txt(1544, y, n, { size: 19, anchor: 'start', a: p }) +
+        txt(1690, y, `rules ${['3e9a', '71bc', 'a04f', '2d18', '96e2'][k]}`, { size: 16, anchor: 'start', fill: C.muted, mono: true, a: p }) +
+        txt(1872, y, k < 2 ? 'haiku' : 'sonnet', { size: 16, anchor: 'end', fill: C.muted, mono: true, a: p });
+    });
+    s += g(ra, r);
+  }
+  // the person: leaves the loop, then works at its two ends
+  const pOut = ramp(t, T.out, .9);
+  const px = lerp(P2.you[0], 960, pOut), py = lerp(P2.you[1], 820, pOut), psc = lerp(1.7, 1.1, pOut);
+  const toEnds = ramp(t, T.pspec - .1, .7);
+  s += person(lerp(px, sx + sw / 2, toEnds), lerp(py, 790, toEnds), lerp(lerp(1, .5, pOut), 1, toEnds) * (t < T.out ? 0 : 1), toEnds > .5 ? C.amberDark : C.grey, psc);
+  s += txt(sx + sw / 2 + 4, 876, 'writes the spec', { size: 22, fill: C.amberDark, a: ramp(t, T.pspec + .5, .4) });
+  const tray = ramp(t, T.looks - .1, .5);
+  s += g(tray, `<rect x="1560" y="720" width="250" height="120" rx="14" fill="${C.amberFill}" stroke="${C.amberDark}" stroke-width="3"/>` +
+    txt(1685, 770, 'round limit', { size: 22, weight: 700, fill: C.amberDark }) + txt(1685, 805, 'reached', { size: 22, weight: 700, fill: C.amberDark }));
+  s += person(1490, 790, tray, C.amberDark, 1.1);
+  s += `<path d="M1400,${L.lane + 70} Q1450,680 1560,760" fill="none" stroke="${C.amberDark}" stroke-width="3" stroke-dasharray="8 7" opacity="${op(tray)}"/>`;
+  let h = header(t, T.out - .3, a1, 'solution', 'The reviewers give the feedback');
+  h += cap(t, T.spec, T.reviewers - .1, '<b>Spec:</b> a short description of what should be true when the work is done.');
+  h += cap(t, T.reviewers, T.blocking - .1, '<b>Reviewer:</b> an agent that checks one concern against numbered rules.');
+  h += cap(t, T.blocking, T.testrun - .1, 'A blocking finding sends the change back to the worker.');
+  h += cap(t, T.testrun, T.approval - .1, 'One test run: seven rounds in 51 minutes, with no one watching.');
+  h += cap(t, T.approval, T.pspec - .1, 'Each approval is recorded against the commit it checked.');
+  h += cap(t, T.pspec, a1, 'The person writes the spec and handles items that reach the round limit.');
+  return { svg: g(sa, s), html: h };
+}
+
+// ---------------------------------------------------------------- 4 and 5. the team's instructions
+const DEV = [{ y: 300, c: C.blue, f: C.blueFill }, { y: 540, c: C.purple, f: C.purpleFill }, { y: 780, c: C.orange, f: C.orangeFill }];
+const REPO = { x: 1450, y: 330, w: 380, h: 470, cols: 6, rows: 7 };
+const block = (i) => { const c = i % REPO.cols, r = REPO.rows - 1 - Math.floor(i / REPO.cols); return [REPO.x + 22 + c * 58, REPO.y + 66 + r * 56]; };
+const PATCH = [0, 2, 1, 1, 0, 2, 2, 0, 1, 0, 1, 2, 0, 2, 1, 2, 0, 1];
+const RULES = { x: 700, y: 160, w: 520, h: 230 };
+const RCH = [['C1', 'comments'], ['A4', 'architecture'], ['T2', 'tests'], ['H1', 'house style']];
+const S5G = { wx: 470, gx: 660, step: 128, w: 104, y: 520, h: 130 };
+function teamInstructions(t) {
+  const a0 = T.teams - .6, a1 = T.step - .6, sa = win(t, a0, a1, .5);
+  if (sa < .01) return { svg: '', html: '' };
+  const solved = ramp(t, T.inG - .2, 1.2);
+  let s = '';
+  // the codebase: patchwork from private prompts, then one style
+  s += `<rect x="${REPO.x}" y="${REPO.y}" width="${REPO.w}" height="${REPO.h}" rx="18" fill="#fff" stroke="${C.grey}" stroke-width="3"/>` +
+    txt(REPO.x + REPO.w / 2, REPO.y + 40, 'the codebase', { size: 24, weight: 700, fill: C.grey });
+  PATCH.forEach((d, i) => {
+    const at = T.dev + .6 + i * ((T.noshared + 1.5 - T.dev) / PATCH.length), [x, y] = block(i), p = ramp(t, at, .3);
+    s += g(p, `<rect x="${x}" y="${y}" width="46" height="44" rx="7" fill="${DEV[d].f}" stroke="${DEV[d].c}" stroke-width="3"/>`);
+  });
+  for (let i = 0; i < 16; i++) {
+    const [x, y] = block(PATCH.length + i), p = ramp(t, T.later + .2 + i * .22, .25);
+    s += g(p, `<rect x="${x}" y="${y}" width="46" height="44" rx="7" fill="${C.greenFill}" stroke="${C.green}" stroke-width="3"/>`);
+  }
+  DEV.forEach((d, i) => {
+    const pa = ramp(t, T.dev + i * .15, .4);
+    s += person(200, d.y, pa, d.c, 1.15);
+    // the private prompt sheet: beside its developer, then up into the shared rules
+    const sheetA = ramp(t, T.keeps + i * .15, .4);
+    const m = ramp(t, T.live - .4 + i * .15, .9);
+    const sx = lerp(268, RULES.x + 40 + i * 150, m), sy = lerp(d.y - 50, RULES.y + 40, m);
+    s += doc(sx, sy, 76, 96, sheetA * (1 - ramp(t, T.live + .7 + i * .15, .3)), { color: d.c, fill: d.f, lines: 4 });
+    s += lock(sx + 62, sy + 90, ramp(t, T.nobody + i * .12, .3) * (1 - ramp(t, T.inG, .3)), d.c);
+    // their own agent, sending changes to the codebase
+    const ag = win(t, T.dev + .2 + i * .15, T.inG + .3, .4);
+    s += agentBox(390, d.y - 70, 170, 140, '', ag, { color: d.c, fill: d.f });
+    const fl = win(t, T.dev + .5, T.inG + .2, .3);
+    s += `<path d="M570,${d.y} C900,${d.y} 1150,${REPO.y + REPO.h / 2} ${REPO.x - 10},${REPO.y + REPO.h / 2}" fill="none" stroke="${d.c}" stroke-width="3.5" stroke-dasharray="10 8" opacity="${op(fl * .8)}"/>`;
+    // in the solution, each developer edits the shared rules
+    const ry = RULES.y + RULES.h / 2 + (i - 1) * 40;
+    s += `<path d="M${236},${d.y - 30} C${430},${d.y - 30} ${400},${ry} ${RULES.x - 6},${ry}" fill="none" stroke="${d.c}" stroke-width="3" opacity="${op(ramp(t, T.edits + i * .1, .4) * .9)}"/>`;
+    s += check(246, d.y - 58, ramp(t, T.agreeing + .3 + i * .2, .3), 15);
+  });
+  // no shared record
+  const ns = win(t, T.noshared, T.inG, .4);
+  s += g(ns, `<rect x="${RULES.x}" y="${RULES.y}" width="${RULES.w}" height="${RULES.h - 60}" rx="16" fill="none" stroke="${C.faint}" stroke-width="3" stroke-dasharray="12 10"/>` +
+    txt(RULES.x + RULES.w / 2, RULES.y + 92, 'shared instructions: none', { size: 26, fill: C.muted }));
+  // the shared rules, with the reviewers and worker reading them
+  const ra = ramp(t, T.live, .5);
+  if (ra > .01) {
+    const tRed = ramp(t, T.rejects + 1.5, .2) * (1 - ramp(t, T.fixes + .3, .3)), tNew = ramp(t, T.fixes + .3, .3);
+    let r = `<rect x="${RULES.x}" y="${RULES.y}" width="${RULES.w}" height="${RULES.h}" rx="16" fill="#fff" stroke="${C.green}" stroke-width="3.5"/>` +
+      txt(RULES.x + RULES.w / 2, RULES.y + 40, 'team rules · one repository', { size: 24, weight: 700, fill: C.green });
+    RCH.forEach(([id, n], k) => {
+      const cx = RULES.x + 30 + (k % 2) * 245, cy = RULES.y + 70 + Math.floor(k / 2) * 66;
+      const kind = id === 'T2' ? (tRed > .5 ? 'red' : tNew > .5 ? 'green' : 'grey') : 'grey';
+      const pal = { grey: [C.greyFill, C.grey], red: [C.redFill, C.red], green: [C.greenFill, C.green] }[kind];
+      r += `<rect x="${cx}" y="${cy}" width="215" height="50" rx="10" fill="${pal[0]}" stroke="${pal[1]}" stroke-width="2.5"/>` +
+        txt(cx + 14, cy + 33, id, { size: 21, weight: 700, fill: pal[1], anchor: 'start', mono: true }) +
+        txt(cx + 62, cy + 33, n, { size: 21, weight: 600, fill: pal[1], anchor: 'start' });
+      if (id === 'T2') r += txt(cx + 194, cy + 33, tNew > .5 ? 'v2' : 'v1', { size: 17, weight: 700, fill: pal[1], anchor: 'end', mono: true });
+    });
+    s += g(ra, r);
+    // the pipeline below the rules
+    const pa = ramp(t, T.live + .4, .5);
+    let p = agentBox(S5G.wx, S5G.y, 150, S5G.h, 'worker', 1, { size: 22 });
+    for (let k = 0; k < 5; k++) {
+      const x = S5G.gx + k * S5G.step;
+      p += `<rect x="${x}" y="${S5G.y}" width="${S5G.w}" height="${S5G.h}" rx="12" fill="#fff" stroke="${C.grey}" stroke-width="3"/>` +
+        `<rect x="${x}" y="${S5G.y}" width="11" height="${S5G.h}" rx="5" fill="${C.grey}"/><rect x="${x + S5G.w - 11}" y="${S5G.y}" width="11" height="${S5G.h}" rx="5" fill="${C.grey}"/>` +
+        txt(x + S5G.w / 2, S5G.y + S5G.h + 30, GN[k], { size: 17, fill: C.muted });
+      p += `<line x1="${x + S5G.w / 2}" y1="${S5G.y - 6}" x2="${f1(RULES.x + 60 + k * 100)}" y2="${RULES.y + RULES.h + 6}" stroke="${C.green}" stroke-width="2" opacity=".5"/>`;
+    }
+    p += `<line x1="${S5G.wx + 75}" y1="${S5G.y - 6}" x2="${RULES.x + 20}" y2="${RULES.y + RULES.h + 6}" stroke="${C.green}" stroke-width="2" opacity=".5"/>`;
+    p += `<path d="M${S5G.wx + 150},${S5G.y + S5G.h / 2} H${REPO.x - 10}" stroke="${C.line}" stroke-width="3"/>`;
+    s += g(pa, p);
+    // a rejection the team disagrees with goes up to the rule; after the fix, changes pass
+    const tg = S5G.gx + 4 * S5G.step + S5G.w / 2;
+    const pr = clamp((t - (T.rejects + .2)) / 1.3);
+    if (pr > 0 && pr < 1) { const [x, y] = arc([tg, S5G.y - 20], [RULES.x + 30 + 107, RULES.y + 70 + 66 + 25], -60, ease(pr)); s += slip(x, y, 'T2', 1, .9); }
+    s += cross(tg, S5G.y + 50, win(t, T.rejects + .1, T.fixes + .3, .2), 16);
+    for (let i = 0; i < 6; i++) {
+      const t0 = T.later + i * .55, u = clamp((t - t0) / 1.4);
+      if (u <= 0 || u >= 1) continue;
+      s += commitDot(lerp(S5G.wx + 150, REPO.x - 20, u), S5G.y + S5G.h / 2, Math.min(1, (1 - u) * 6), C.green, '', 12);
+    }
+    s += txt(tg, S5G.y - 34, 'passes now', { size: 20, fill: C.green, a: ramp(t, T.later, .3) });
+  }
+  let h = header(t, a0 + .2, T.inG - .5, 'problem', 'Every developer has their own prompts');
+  h += header(t, T.inG - .3, a1, 'solution', 'One set of rules the team agrees on');
+  h += cap(t, T.rejects, T.fixes - .1, 'A rejection the team disagrees with points to a rule to fix.');
+  h += cap(t, T.fixes, a1, 'Once the rule is fixed, every later change is checked against the new version.');
+  return { svg: g(sa, s), html: h };
+}
+
+// ---------------------------------------------------------------- 6. one step in the process
+const SEG = (() => {
+  const items = [['Decide what to build', 280], ['Write specs', 230], ['Gauntlet', 260], ['Merged to main', 250], ['Release', 200]];
+  const gap = 56, total = items.reduce((a, [, w]) => a + w, 0) + gap * (items.length - 1);
+  let x = (1920 - total) / 2;
+  return items.map(([n, w]) => { const r = { n, x, w }; x += w + gap; return r; });
+})();
+const SY = 520, SH = 100;
+function oneStep(t) {
+  const a0 = T.step - .5, a1 = T.close - .6, sa = win(t, a0, a1, .5);
+  if (sa < .01) return { svg: '', html: '' };
+  let s = '';
+  const team = ramp(t, T.deciding, .5), lit = ramp(t, T.step + .5, .5), fdim = 1 - .7 * ramp(t, T.runs - .2, .6);
+  SEG.forEach((g0, i) => {
+    const p = ramp(t, T.step - .3 + i * .1, .4);
+    const isG = i === 2, isTeam = i < 2;
+    const stroke = isG ? (lit > .5 ? C.blue : C.grey) : isTeam && team > .5 ? C.amberDark : C.grey;
+    const fill = isG ? (lit > .5 ? C.blueFill : '#fff') : isTeam && team > .5 ? C.amberFill : '#fff';
+    s += g(p, `<rect x="${f1(g0.x)}" y="${SY}" width="${g0.w}" height="${SH}" rx="16" fill="${fill}" stroke="${stroke}" stroke-width="${isG ? 4 : 3}"/>` +
+      txt(g0.x + g0.w / 2, SY + SH / 2 + 9, g0.n, { size: isG ? 28 : 24, weight: isG ? 800 : 600, fill: stroke }));
+    if (i) s += g(p, `<path d="M${f1(SEG[i - 1].x + SEG[i - 1].w + 8)},${SY + SH / 2} h${56 - 22}" stroke="${C.faint}" stroke-width="4"/><path d="M${f1(g0.x - 14)},${SY + SH / 2 - 9} l10,9 l-10,9" fill="none" stroke="${C.faint}" stroke-width="4"/>`);
+  });
+  // a spec goes in, a merged change comes out
+  const G = SEG[2];
+  const u1 = clamp((t - T.takes) / 1.0);
+  if (u1 > 0 && u1 < 1.0) s += doc(lerp(SEG[1].x + SEG[1].w / 2, G.x + 30, ease(u1)) - 22, SY - 80, 44, 54, Math.min(1, (1 - u1) * 5), { color: C.amberDark, fill: C.amberFill, lines: 2 });
+  const u2 = clamp((t - T.merged + .2) / 1.0);
+  if (u2 > 0 && u2 < 1) s += commitDot(lerp(G.x + G.w - 30, SEG[3].x + SEG[3].w / 2, ease(u2)), SY - 50, Math.min(1, (1 - u2) * 5), C.green);
+  // the team owns the steps before it
+  const tx = SEG[0].x, tw = SEG[1].x + SEG[1].w - tx;
+  s += g(team, `<path d="M${f1(tx)},${SY + SH + 24} v14 h${f1(tw)} v-14" fill="none" stroke="${C.amberDark}" stroke-width="3"/>` +
+    [0, 1, 2].map((k) => person(tx + tw / 2 - 70 + k * 70, SY + SH + 110, 1, C.amberDark, .8)).join('') +
+    txt(tx + tw / 2, SY + SH + 186, 'the team', { size: 26, weight: 700, fill: C.amberDark }));
+  // the software factory: one machine over every step
+  const fa = ramp(t, T.factory, .6) * fdim, fx = SEG[0].x - 20, fw = SEG[4].x + SEG[4].w + 20 - fx;
+  if (fa > .01) {
+    let m = `<rect x="${f1(fx)}" y="200" width="${f1(fw)}" height="180" rx="24" fill="${C.greyFill}" stroke="${C.grey}" stroke-width="3.5"/>` +
+      txt(fx + fw / 2, 260, 'software factory', { size: 34, weight: 800, fill: C.grey });
+    for (let k = 0; k < 7; k++) m += gear(fx + 120 + k * (fw - 240) / 6, 330, 26, t * (k % 2 ? 1.2 : -1.2), C.faint);
+    SEG.forEach((g0, i) => {
+      const p = ramp(t, T.automate + i * .12, .35);
+      m += g(p, `<path d="M${f1(g0.x + g0.w / 2)},382 V${SY - 6}" stroke="${C.grey}" stroke-width="10" stroke-linecap="round"/>`);
+    });
+    s += g(fa, m);
+  }
+  // zoom in: one repository, one reviewer, then another
+  const za = ramp(t, T.runs, .6);
+  if (za > .01) {
+    const zx = G.x + G.w / 2 - 200, zy = SY + SH + 70;
+    let z = `<path d="M${f1(G.x)},${SY + SH} L${f1(zx)},${zy} M${f1(G.x + G.w)},${SY + SH} L${f1(zx + 660)},${zy}" stroke="${C.blueLine}" stroke-width="2.5" stroke-dasharray="6 6"/>` +
+      `<rect x="${f1(zx)}" y="${zy}" width="660" height="250" rx="18" fill="#fff" stroke="${C.blue}" stroke-width="3"/>` +
+      txt(zx + 24, zy + 40, 'your repository', { size: 22, weight: 700, fill: C.blue, anchor: 'start' });
+    z += agentBox(zx + 40, zy + 70, 150, 140, 'worker', 1, { size: 21 });
+    [0, 1].forEach((k) => {
+      const x = zx + 260 + k * 150, p = k === 0 ? ramp(t, T.single2 - .2, .4) : ramp(t, T.single2 + 1.0, .5), dx = (1 - p) * 60;
+      z += g(p, `<rect x="${f1(x + dx)}" y="${zy + 75}" width="110" height="130" rx="12" fill="#fff" stroke="${C.grey}" stroke-width="3"/>` +
+        `<rect x="${f1(x + dx)}" y="${zy + 75}" width="11" height="130" rx="5" fill="${C.grey}"/><rect x="${f1(x + dx + 99)}" y="${zy + 75}" width="11" height="130" rx="5" fill="${C.grey}"/>` +
+        txt(x + dx + 55, zy + 230, k ? 'reviewer 2' : 'reviewer 1', { size: 18, fill: C.muted }));
+    });
+    z += `<path d="M${f1(zx + 190)},${zy + 140} H${f1(zx + 620)}" stroke="${C.line}" stroke-width="3"/>`;
+    s += g(za, z);
+  }
+  let h = header(t, a0 + .1, a1, '', 'One step in the process');
+  h += cap(t, T.factory, T.runs - .2, '<b>Software factory:</b> a system in which agents handle work from request to production.');
+  return { svg: g(sa, s), html: h };
+}
+
+// ---------------------------------------------------------------- 7. end card
+function endCard(t) {
+  const a = ramp(t, T.close - .3, .6), b = ramp(t, T.voEnd + .2, .6);
+  return el('center', 'top:300px', `<div style="font-size:60px;font-weight:700;line-height:1.25;letter-spacing:-.6px;max-width:1500px;margin:0 auto">Gauntlet lets agents revise a change until it meets your team’s written rules.</div>`, a) +
+    el('center', 'top:620px', `<div class="kicker">A first step</div>` +
+      `<div style="font-size:42px;font-weight:600;color:${C.blue};line-height:1.35;max-width:1400px;margin:18px auto 0">Write down one rule your team already agrees on, and give it a reviewer.</div>`, b);
+}
+
+// ---------------------------------------------------------------- dispatch
+const DEFS = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${C.amberDark}"/></marker></defs>`;
+const svg = document.getElementById('v'), ov = document.getElementById('ov');
+window.render = (t) => {
+  T = T || times();
+  background(t, [[T.change - 3.4, T.out - .4, 'problem'], [T.out - .4, T.teams - .6, 'solution'], [T.teams - .6, T.inG - .3, 'problem'], [T.inG - .3, T.step - .5, 'solution']]);
+  let s = DEFS, h = '';
+  if (t < 4) h += title(t);
+  for (const f of [youAreTheLoop, theLoop, teamInstructions, oneStep]) {
+    const o = f(t);
+    s += o.svg;
+    h += o.html;
+  }
+  if (t > T.close - 1) h += endCard(t);
+  svg.innerHTML = s;
+  ov.innerHTML = h;
+};
+</script>
+</body>
+</html>

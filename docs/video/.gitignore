@@ -1,0 +1,7 @@
+.tools
+node_modules/
+build/audio/
+build/preview/
+build/timeline/
+build/frames/
+build/__pycache__/
